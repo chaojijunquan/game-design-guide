@@ -16,7 +16,7 @@ from .pacing_curve import analyze_pacing, render_pacing_svg
 from .prescribe import build_prescriptions, render_advice_markdown, route_five_repos
 from .report import generate_report
 from .schema import load_config, load_json_or_yaml, load_rules_json
-from .scorer import score_design
+from .scorer import score_design, synthesize_evidence_from_playtest
 from .self_test import run_self_test
 from .tasks import generate_task_cards
 
@@ -104,7 +104,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 6. score
     p_sc = sub.add_parser("score", help="Compute F1-F8 weighted design score with E0-E3 & AI 4.5 caps.")
-    p_sc.add_argument("input", help="Design evidence JSON/YAML file.")
+    p_sc.add_argument("input", nargs="?", default=None, help="Design evidence JSON/YAML file (optional when using --from-playtest-*).")
+    p_sc.add_argument("--from-playtest-scores", default=None, help="Auto-synthesize F1-F8 evidence from playtest merged/primary scores JSON.")
+    p_sc.add_argument("--from-playtest-metrics", default=None, help="Optional playtest metrics JSON for auto-synthesis.")
+    p_sc.add_argument("--from-playtest-findings", default=None, help="Optional playtest findings JSON for auto-synthesis.")
+    p_sc.add_argument("--from-playtest-brief", default=None, help="Optional playtest brief JSON for auto-synthesis.")
     p_sc.add_argument("--brief", default=None, help="Optional brief audit JSON.")
     p_sc.add_argument("--loop", default=None, help="Optional loop-audit JSON.")
     p_sc.add_argument("--choice", default=None, help="Optional choice-audit JSON.")
@@ -123,6 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_pr.add_argument("--playtest-brief", default=None, help="game-playtest-guide brief.json for intent anchoring.")
     p_pr.add_argument("--design-brief", default=None, help="game-design-guide design-brief.json for intent anchoring.")
     p_pr.add_argument("--design-score", default=None, help="design_eval score JSON.")
+    p_pr.add_argument(
+        "--auto-design-score",
+        action="store_true",
+        help="Auto-synthesize a reference F1-F8 design score from playtest inputs when --design-score is omitted.",
+    )
     p_pr.add_argument("--genre", default=None, help="Target genre (action/card-rpg/management/puzzle).")
     p_pr.add_argument("--quality-bar", type=float, default=4.0, help="Target quality bar (default 4.0).")
     p_pr.add_argument("--out-dir", dest="out_dir", default=None, help="Output directory for design-prescriptions.json and design-advice.md.")
@@ -136,7 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tk.add_argument("--force", action="store_true", help="Overwrite existing GDxx.md files.")
 
     # 9. report
-    p_rp = sub.add_parser("report", help="Generate fixed 8-section Markdown design review & prescription report.")
+    p_rp = sub.add_parser("report", help="Generate fixed 8-section Markdown design review & prescription report (plus optional cross-round evolution).")
     p_rp.add_argument("--design-score", default=None, help="design_eval score JSON.")
     p_rp.add_argument("--brief", default=None, help="Optional brief audit JSON.")
     p_rp.add_argument("--loop", default=None, help="Optional loop-audit JSON.")
@@ -144,6 +153,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rp.add_argument("--economy", default=None, help="Optional economy-sim JSON.")
     p_rp.add_argument("--pacing", default=None, help="Optional pacing-curve JSON.")
     p_rp.add_argument("--prescriptions", default=None, help="Optional design-prescriptions.json.")
+    p_rp.add_argument("--previous-score", default=None, help="Optional previous-round design_eval score JSON for evolution diff.")
+    p_rp.add_argument("--previous-prescriptions", default=None, help="Optional previous-round design-prescriptions.json for syndrome closure diff.")
     p_rp.add_argument("--out", default=None, help="Output Markdown path (stdout if omitted).")
 
     # 10. route
@@ -223,7 +234,42 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "score":
-        ev = load_json_or_yaml(args.input)
+        has_playtest_in = bool(args.from_playtest_scores or args.from_playtest_metrics)
+        if not args.input and not has_playtest_in:
+            sys.stderr.write(
+                "error: `score` requires an evidence input file or `--from-playtest-scores` / `--from-playtest-metrics`.\n"
+            )
+            return 2
+
+        if has_playtest_in:
+            ev = synthesize_evidence_from_playtest(
+                _load_opt(args.from_playtest_scores),
+                playtest_metrics=_load_opt(args.from_playtest_metrics),
+                playtest_findings=_load_opt(args.from_playtest_findings),
+                playtest_brief=_load_opt(args.from_playtest_brief),
+                genre=args.genre,
+                rules=rules,
+            )
+            if args.input:
+                explicit = load_json_or_yaml(args.input)
+                if isinstance(explicit, dict):
+                    merged_dims = dict(ev.get("dimensions") or {})
+                    if isinstance(explicit.get("dimensions"), dict):
+                        for dk, dv in explicit["dimensions"].items():
+                            merged_dims[dk] = dv
+                    merged_rls = list(ev.get("redlines_detected") or [])
+                    if isinstance(explicit.get("redlines_detected"), list):
+                        merged_rls.extend(explicit["redlines_detected"])
+                    if isinstance(explicit.get("redlines"), list):
+                        merged_rls.extend(explicit["redlines"])
+                    for k, v in explicit.items():
+                        if k not in ("dimensions", "redlines_detected", "redlines"):
+                            ev[k] = v
+                    ev["dimensions"] = merged_dims
+                    ev["redlines_detected"] = merged_rls
+        else:
+            ev = load_json_or_yaml(args.input)
+
         cfg = _load_opt(args.config, is_config=True)
         audits: List[Any] = []
         for opt_p in (args.brief, args.loop, args.choice, args.economy, args.pacing):
@@ -243,6 +289,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             playtest_brief=_load_opt(args.playtest_brief),
             design_brief=_load_opt(args.design_brief),
             design_score=_load_opt(args.design_score),
+            auto_design_score=bool(args.auto_design_score),
             genre=args.genre,
             quality_bar=args.quality_bar,
             rules=rules,
@@ -282,6 +329,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             economy_sim=_load_opt(args.economy),
             pacing_curve=_load_opt(args.pacing),
             prescriptions=_load_opt(args.prescriptions),
+            previous_score=_load_opt(args.previous_score),
+            previous_prescriptions=_load_opt(args.previous_prescriptions),
         )
         _write_text(md, args.out)
         return 0

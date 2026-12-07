@@ -126,6 +126,11 @@ def analyze_pacing(
             warnings.append(
                 f"喘息谷占比 {relief_ratio * 100:.1f}% 高于建议区间上限 {relief_max * 100:.0f}%，可能导致节奏松散。"
             )
+    elif 45.0 <= total_s < 90.0 and peak_count > 0:
+        if relief_count == 0 or relief_ratio < 0.08:
+            warnings.append(
+                f"短期快节奏对局（{total_s:.1f}s）含 {peak_count} 个高压峰，但喘息谷占比仅 {relief_ratio * 100:.1f}%（< 8% 或无喘息谷），建议安排波间 3-6s 轻量喘息窗。"
+            )
     if peak_count > 0 and relief_count == 0 and total_s >= 90.0:
         warnings.append("整局未安排喘息谷，缺少锯齿兴趣曲线交替。")
 
@@ -148,6 +153,10 @@ def analyze_pacing(
 
     monotonic_ok = True
     nov, mid, skl = persona_rates.get("novice"), persona_rates.get("mid"), persona_rates.get("skilled")
+    serious_node = personas_in.get("serious")
+    serious_wr = as_float(serious_node.get("win_rate") if isinstance(serious_node, Mapping) else serious_node)
+    upper_ref = skl if skl is not None else serious_wr
+
     if nov is not None and skl is not None and nov > skl + 1e-9:
         monotonic_ok = False
         warnings.append(f"胜率梯度倒挂：novice ({nov:.2f}) > skilled ({skl:.2f})，技巧表达失效。")
@@ -157,6 +166,15 @@ def analyze_pacing(
     if nov is not None and mid is not None and nov > mid + 0.05:
         monotonic_ok = False
         warnings.append(f"胜率梯度异常：novice ({nov:.2f}) 显著高于 mid ({mid:.2f})。")
+
+    upper_ceiling_saturated = bool(
+        mid is not None and upper_ref is not None and mid >= 0.95 and upper_ref >= 0.95
+    )
+    if upper_ceiling_saturated:
+        warnings.append(
+            f"上端难度封顶饱和：mid ({mid * 100:.1f}%) 与 skilled ({upper_ref * 100:.1f}%) 胜率均 >= 95%，"
+            "中高端区分度消失，建议在终局波增设精英机制或高风险倍率拉开 mid 40-75% 与 skilled 75-95% 梯度。"
+        )
 
     blocking = [x for x in redlines if x.get("blocking")]
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
@@ -179,6 +197,7 @@ def analyze_pacing(
         "persona_gradient": {
             "win_rates": persona_rates,
             "monotonic_ok": monotonic_ok,
+            "upper_ceiling_saturated": upper_ceiling_saturated,
             "band_deviations": band_deviations,
         },
         "redlines": redlines,

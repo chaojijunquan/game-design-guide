@@ -9,10 +9,10 @@ from .choice_audit import audit_choices
 from .economy_sim import simulate_economy
 from .loop_audit import audit_loop
 from .pacing_curve import analyze_pacing, render_pacing_svg
-from .prescribe import build_prescriptions, render_advice_markdown, route_five_repos
+from .prescribe import build_prescriptions, diagnose_syndromes, render_advice_markdown, route_five_repos
 from .report import generate_report
 from .schema import ALL_DIMS, DESIGN_WEIGHTS, load_rules_json, round_half_up, validate_rules_integrity
-from .scorer import score_design
+from .scorer import score_design, synthesize_evidence_from_playtest
 from .tasks import render_design_task_card
 
 
@@ -163,15 +163,31 @@ def run_self_test() -> int:
     assert {"SYN-01", "SYN-02", "SYN-03", "SYN-04"}.issubset({s["id"] for s in pr_res["syndromes"]})
     assert all(len(x["implementation_steps"]) == 4 and x["iteration_wave"] for x in pr_res["prescriptions"])
     advice_md = render_advice_markdown(pr_res)
-    assert "# 游戏设计诊断与改造处方" in advice_md and "report --previous-merged" in advice_md
+    assert "# 游戏设计诊断与改造处方" in advice_md and "report r2/metrics.json" in advice_md and "--merged " not in advice_md
     card_md = render_design_task_card(pr_res["prescriptions"][0], intent_anchor=pr_res["intent_anchor"])
-    assert "confirmed" in card_md and "Step 4" in card_md
+    assert "confirmed" in card_md and "Step 4" in card_md and "--merged " not in card_md
     rep_md = generate_report(design_score=s_ai, prescriptions=pr_res)
     assert "## 8." in rep_md
     assert route_five_repos(dims=["D3"], rules=rules)["primary_repo"] == "game-hit-feel-guide"
 
+    # 8. v1.1 checks: SYN-01 disambiguation, SYN-05, auto-synthesis, short-session pacing & cross-round report
+    no_syn01 = diagnose_syndromes(
+        playtest_scores={"dimensions": {"D2": {"effective_score": 2.8}, "D5": {"effective_score": 2.6}, "D6": {"effective_score": 4.0}}}
+    )
+    assert "SYN-01" not in {s["id"] for s in no_syn01}
+    syn05_hits = diagnose_syndromes(
+        playtest_scores={"dimensions": {"D5": {"effective_score": 3.0}}},
+        playtest_metrics={"personas": {"mid": {"win_rate": 0.90}, "serious": {"win_rate": 0.96}}},
+    )
+    assert "SYN-05" in {s["id"] for s in syn05_hits}
+    ev_synth = synthesize_evidence_from_playtest(pt_scores, genre="action", rules=rules)
+    assert ev_synth["calibrated"] is False
+    assert score_design(ev_synth, rules=rules)["weighted"]["tested_weight"] == 100
+    rep_evo = generate_report(design_score=s_ai, previous_score=s_hum, prescriptions=pr_res, previous_prescriptions=pr_res)
+    assert "跨轮设计演进对比" in rep_evo
+
     print(
-        "SELF-TEST OK (design_eval v1.0: rules=100%, 6 redlines DR-01..DR-06, "
+        "SELF-TEST OK (design_eval v1.1: rules=100%, 6 redlines DR-01..DR-06, "
         f"ai_cap={s_ai['weighted']['total']}, human={s_hum['weighted']['total']}, "
         f"prescriptions={len(pr_res['prescriptions'])})"
     )

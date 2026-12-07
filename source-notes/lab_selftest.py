@@ -282,6 +282,24 @@ def run_ui_and_parity(page: Page) -> None:
     assert js_rx["prescription_count"] == py_rx["prescription_count"], f"rx count {js_rx['prescription_count']} != {py_rx['prescription_count']}"
     assert js_rx["five_repo_summary"] == py_rx["five_repo_summary"], f"five_repo_summary {js_rx['five_repo_summary']} != {py_rx['five_repo_summary']}"
     assert len(js_rx["keep_highlights"]) == len(py_rx["keep_highlights"])
+    assert [s["id"] for s in js_rx["syndromes"]] == [s["id"] for s in py_rx["syndromes"]], "syndromes parity mismatch"
+
+    # 8. v1.1 parity: SYN-01 disambiguation, SYN-05 & short-session pacing / upper ceiling saturation
+    js_no_syn1 = page.evaluate("""() => window.DesignSim.diagnoseSyndromes({
+        playtest_scores: {dimensions: {D2: {effective_score: 2.8}, D5: {effective_score: 2.6}, D6: {effective_score: 4.0}}}
+    }).map((s) => s.id)""")
+    assert "SYN-01" not in js_no_syn1, f"JS false-positive SYN-01: {js_no_syn1}"
+    js_syn5 = page.evaluate("""() => window.DesignSim.diagnoseSyndromes({
+        playtest_scores: {dimensions: {D5: {effective_score: 3.1}}},
+        playtest_metrics: {personas: {mid: {win_rate: 0.90}, serious: {win_rate: 0.95}}}
+    }).map((s) => s.id)""")
+    assert "SYN-05" in js_syn5, f"JS missing SYN-05: {js_syn5}"
+    js_short_pac = page.evaluate("""() => window.DesignSim.analyzePacing({
+        genre: "action", first_feedback_hook_s: 8, total_duration_s: 60,
+        segments: [{start_s: 0, end_s: 10, phase: "hook", intensity: 35}, {start_s: 10, end_s: 60, phase: "boss", intensity: 90}],
+        personas: {novice: {win_rate: 0.2}, mid: {win_rate: 0.96}, skilled: {win_rate: 0.98}, learner: {win_rate: 0.5}}
+    }, window.DESIGN_RULES)""")
+    assert js_short_pac["status"] == "warning" and js_short_pac["persona_gradient"]["upper_ceiling_saturated"] is True
 
     py_rt = _run_cli(["route", "--dims", "D6", "--finding-type", "P0"])
     js_rt = page.evaluate("() => window.DesignSim.routeFiveRepos({dims:['D6'], finding_type:'P0'}, window.DESIGN_RULES)")

@@ -1124,7 +1124,8 @@ def test_prescribe_waves_strategic_direction_four_steps_and_tasks_render(tmp_pat
     assert "Wave 2: 有趣决策与构筑变奏" in md
     assert "Wave 3: 心流曲线与长线留存" in md
     assert "Step 1" in md and "Step 4" in md
-    assert "report --previous-merged" in md
+    assert "playtest_eval_cli.py report r2/metrics.json" in md
+    assert "--previous-merged r1/merged.json" in md
 
     cards_dir = tmp_path / "cards"
     r_cards = generate_task_cards(res, cards_dir, project_dir="sample-game", force=True)
@@ -1133,7 +1134,8 @@ def test_prescribe_waves_strategic_direction_four_steps_and_tasks_render(tmp_pat
     assert "迭代波次" in card_txt
     assert "改进大方向" in card_txt
     assert "Step 1" in card_txt and "Step 4" in card_txt
-    assert "report --previous-merged" in card_txt
+    assert "playtest_eval_cli.py report r2/metrics.json" in card_txt
+    assert "--previous-merged r1/merged.json" in card_txt
 
 
 def test_four_skills_md_line_limit_and_dual_scenario_contracts() -> None:
@@ -1167,4 +1169,384 @@ def test_four_skills_md_line_limit_and_dual_scenario_contracts() -> None:
     assert "--playtest-brief" in review_txt
     assert "Wave 1" in review_txt or "三波次" in review_txt
     assert "Step 1" in review_txt or "四层施工" in review_txt
+
+
+# ---------------------------------------------------------------------------
+# 10. v1.1 Practical Enhancements (SYN-01 Disambiguation, SYN-05, Playtest
+#     Auto-Synthesis, Cross-Round Evolution, Short-Session Pacing & CLI Fix)
+# ---------------------------------------------------------------------------
+
+
+def test_v11_syn01_disambiguation_no_false_positive_and_triggers_on_coupling() -> None:
+    from design_eval.prescribe import build_prescriptions, diagnose_syndromes
+
+    # Case A: D2 < 3.5 & D5 < 3.5, but D6 >= 3.5, F3/F4 >= 3.5, no coupling finding -> NO SYN-01
+    pt_no_couple = {
+        "dimensions": {
+            "D2": {"effective_score": 2.8, "evidence_level": "E3"},
+            "D5": {"effective_score": 2.6, "evidence_level": "E3"},
+            "D6": {"effective_score": 4.0, "evidence_level": "E3"},
+        }
+    }
+    ds_healthy_f34 = {
+        "dimensions": {
+            "F3": {"effective_score": 4.0, "evidence_level": "E2"},
+            "F4": {"effective_score": 3.8, "evidence_level": "E2"},
+        }
+    }
+    syns_a = diagnose_syndromes(playtest_scores=pt_no_couple, design_score=ds_healthy_f34)
+    assert "SYN-01" not in {s["id"] for s in syns_a}
+    rx_a = build_prescriptions(playtest_scores=pt_no_couple, design_score=ds_healthy_f34, genre="action")
+    assert "SYN-01" not in {s["id"] for s in rx_a["syndromes"]}
+    assert any(
+        it["five_repo_route"]["repo"] == "game-dev-guide" and "D2" in it["source_dims"]
+        for it in rx_a["prescriptions"]
+    )
+
+    # Case B: D2 < 3.5 and D6 < 3.5 -> triggers SYN-01
+    pt_d6_low = {
+        "dimensions": {
+            "D2": {"effective_score": 2.9, "evidence_level": "E3"},
+            "D6": {"effective_score": 3.1, "evidence_level": "E3"},
+        }
+    }
+    assert "SYN-01" in {s["id"] for s in diagnose_syndromes(playtest_scores=pt_d6_low)}
+
+    # Case C: D2 < 3.5, D6 >= 3.5, but design_score F3 < 3.5 -> triggers SYN-01
+    ds_f3_low = {"dimensions": {"F3": {"effective_score": 3.0, "evidence_level": "E2"}}}
+    assert "SYN-01" in {s["id"] for s in diagnose_syndromes(playtest_scores=pt_no_couple, design_score=ds_f3_low)}
+
+    # Case D: D2 < 3.5, D6 >= 3.5, active finding contains coupling keyword -> triggers SYN-01
+    findings_coupled = [
+        {"id": "P0-1", "status": "active", "type": "P0", "title": "移动与射击朝向锁死", "fact": "玩家无法边退边打风筝"}
+    ]
+    assert "SYN-01" in {
+        s["id"]
+        for s in diagnose_syndromes(
+            playtest_scores=pt_no_couple,
+            design_score=ds_healthy_f34,
+            playtest_findings=findings_coupled,
+        )
+    }
+    # Closed finding must NOT trigger SYN-01
+    findings_closed = [
+        {"id": "P0-1", "status": "closed", "type": "P0", "title": "aim lock coupled", "fact": "fixed"}
+    ]
+    assert "SYN-01" not in {
+        s["id"]
+        for s in diagnose_syndromes(
+            playtest_scores=pt_no_couple,
+            design_score=ds_healthy_f34,
+            playtest_findings=findings_closed,
+        )
+    }
+
+
+def test_v11_syn05_upper_ceiling_and_threat_concentration() -> None:
+    from design_eval.prescribe import WAVE_3, diagnose_syndromes
+
+    # Case A: mid & serious >= 0.85 with diff < 0.10 AND D5 < 3.5
+    pt_scores = {"dimensions": {"D5": {"effective_score": 3.1, "evidence_level": "E3"}}}
+    pt_metrics = {
+        "personas": {
+            "novice": {"win_rate": 0.15},
+            "mid": {"win_rate": 0.90},
+            "serious": {"win_rate": 0.96},
+        },
+        "summary": {"max_death_cause_share": 0.72},
+    }
+    syns_a = diagnose_syndromes(playtest_scores=pt_scores, playtest_metrics=pt_metrics)
+    syn05 = [s for s in syns_a if s["id"] == "SYN-05"]
+    assert len(syn05) == 1
+    assert syn05[0]["severity"] == "P1"
+    assert syn05[0]["recommended_wave"] == WAVE_3
+    assert len(syn05[0]["triggered_dims"]) >= 2
+    assert "40-75%" in syn05[0]["leverage_fix"] or "区分度" in syn05[0]["leverage_fix"]
+
+    # Case B: overall_win_rate >= 0.55 AND max_death_cause_share >= 0.65 (even without D5)
+    pt_metrics_b = {"summary": {"overall_win_rate": 0.62, "max_death_cause_share": 0.68}}
+    syns_b = diagnose_syndromes(playtest_metrics=pt_metrics_b)
+    assert "SYN-05" in {s["id"] for s in syns_b}
+
+    # Case C: high win rate alone without threat concentration / balance alert -> NO SYN-05
+    pt_scores_ok = {"dimensions": {"D5": {"effective_score": 4.2, "evidence_level": "E3"}}}
+    pt_metrics_ok = {"summary": {"overall_win_rate": 0.60, "max_death_cause_share": 0.35}}
+    ds_ok = {"dimensions": {"F5": {"effective_score": 4.1, "evidence_level": "E2"}}}
+    assert "SYN-05" not in {
+        s["id"] for s in diagnose_syndromes(playtest_scores=pt_scores_ok, playtest_metrics=pt_metrics_ok, design_score=ds_ok)
+    }
+
+
+def test_v11_score_synthesize_from_playtest_and_cli_merge(tmp_path: Path) -> None:
+    from design_eval.cli import main as cli_main
+    from design_eval.scorer import score_design, synthesize_evidence_from_playtest
+
+    pt_scores = {
+        "title": "Synth Arena R1",
+        "genre": "action",
+        "calibrated": True,  # Even if playtest claims calibrated, auto-synth MUST keep calibrated=False (4.5 cap)
+        "dimensions": {
+            "D1": {"effective_score": 5.0, "evidence_level": "E3"},
+            "D4": {"effective_score": 3.4, "evidence_level": "E3"},
+            "D5": {"effective_score": 3.2, "evidence_level": "E3"},
+            "D6": {"effective_score": 3.0, "evidence_level": "E2"},
+            "D7": {"effective_score": 2.8, "evidence_level": "E2"},
+            "D8": {"effective_score": 2.6, "evidence_level": "E2"},
+            "D9": {"effective_score": 3.4, "evidence_level": "E3"},
+            "D10": {"effective_score": 3.0, "evidence_level": "E2"},
+        },
+    }
+    pt_metrics = {
+        "genre": "action",
+        "summary": {
+            "first_success_p50_s": 22.0,
+            "unfair_death_ratio": 0.12,
+            "encountered_enemy_types": 2,
+            "build_normalized_entropy": 0.35,
+            "build_counts": {"kite_laser": 9, "melee_dash": 1},
+        },
+        "personas": {
+            "novice": {"win_rate": 0.10},
+            "mid": {"win_rate": 0.90},
+            "skilled": {"win_rate": 0.95},
+        },
+    }
+    ev = synthesize_evidence_from_playtest(pt_scores, playtest_metrics=pt_metrics, genre="action")
+    assert ev["calibrated"] is False
+    for fd in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"):
+        ent = ev["dimensions"][fd]
+        assert ent["evidence"] in {"E2", "E3"}
+        assert ent["reference"]
+        assert ent["note"]
+    rl_codes = {r["code"] for r in ev["redlines_detected"]}
+    assert "DR-06" in rl_codes
+    assert "DR-02" in rl_codes
+
+    scored = score_design(ev)
+    assert scored["calibrated"] is False
+    for fd in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"):
+        assert scored["dimensions"][fd]["effective_score"] <= 4.5
+
+    # CLI: missing both input and --from-playtest-scores returns exit code 2
+    assert cli_main(["score"]) == 2
+
+    # CLI: --from-playtest-scores + --from-playtest-metrics without positional input
+    s_path = tmp_path / "pt_scores.json"
+    m_path = tmp_path / "pt_metrics.json"
+    out_auto = tmp_path / "score_auto.json"
+    s_path.write_text(json.dumps(pt_scores, ensure_ascii=False), encoding="utf-8")
+    m_path.write_text(json.dumps(pt_metrics, ensure_ascii=False), encoding="utf-8")
+    rc_auto = cli_main(
+        ["score", "--from-playtest-scores", str(s_path), "--from-playtest-metrics", str(m_path), "--out", str(out_auto)]
+    )
+    assert rc_auto == 0
+    auto_doc = json.loads(out_auto.read_text(encoding="utf-8"))
+    assert auto_doc["calibrated"] is False
+    assert {"DR-06", "DR-02"}.issubset({r["code"] for r in auto_doc["redlines"]})
+
+    # CLI: explicit input overrides synthesized dims when both provided
+    override_path = tmp_path / "override.json"
+    override_path.write_text(
+        json.dumps({"dimensions": {"F7": {"score": 4.4, "evidence": "E3", "note": "人工补充构筑实测"}}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    out_merged = tmp_path / "score_merged.json"
+    rc_merge = cli_main(
+        [
+            "score",
+            str(override_path),
+            "--from-playtest-scores",
+            str(s_path),
+            "--from-playtest-metrics",
+            str(m_path),
+            "--out",
+            str(out_merged),
+        ]
+    )
+    assert rc_merge == 0
+    merged_doc = json.loads(out_merged.read_text(encoding="utf-8"))
+    assert merged_doc["dimensions"]["F7"]["effective_score"] == 4.4
+    assert "人工补充" in merged_doc["dimensions"]["F7"]["note"]
+
+    # CLI: prescribe --auto-design-score synthesizes design score into synthesized_design_score
+    pr_dir = tmp_path / "presc_auto"
+    rc_pr = cli_main(
+        [
+            "prescribe",
+            "--playtest-scores",
+            str(s_path),
+            "--playtest-metrics",
+            str(m_path),
+            "--auto-design-score",
+            "--out-dir",
+            str(pr_dir),
+        ]
+    )
+    assert rc_pr == 0
+    pr_doc = json.loads((pr_dir / "design-prescriptions.json").read_text(encoding="utf-8"))
+    assert "synthesized_design_score" in pr_doc
+    assert pr_doc["synthesized_design_score"]["calibrated"] is False
+    assert pr_doc["synthesized_design_score"]["weighted"]["tested_weight"] == 100
+
+
+def test_v11_report_cross_round_evolution_and_regression_alert(tmp_path: Path) -> None:
+    from design_eval.cli import main as cli_main
+    from design_eval.report import generate_report
+    from design_eval.schema import ALL_DIMS
+    from design_eval.scorer import score_design
+
+    r1_ev = {
+        "title": "Evo Game",
+        "genre": "action",
+        "calibrated": False,
+        "dimensions": {d: {"score": 3.5, "evidence": "E2"} for d in ALL_DIMS},
+        "redlines_detected": [
+            {"code": "DR-01", "title": "MDA 自相矛盾", "severity": "P0", "blocking": True, "detail": "conflict"},
+            {"code": "DR-06", "title": "高压无喘息", "severity": "P1", "blocking": False, "detail": "long hp"},
+        ],
+    }
+    r1_ev["dimensions"]["F2"] = {"score": 4.2, "evidence": "E2"}
+    r1_score = score_design(r1_ev)
+
+    r2_ev = {
+        "title": "Evo Game",
+        "genre": "action",
+        "calibrated": False,
+        "dimensions": {d: {"score": 4.1, "evidence": "E2"} for d in ALL_DIMS},
+        "redlines_detected": [
+            {"code": "DR-06", "title": "高压无喘息", "severity": "P1", "blocking": False, "detail": "long hp"},
+            {"code": "DR-04", "title": "认知过载", "severity": "P1", "blocking": False, "detail": "text wall"},
+        ],
+    }
+    r2_ev["dimensions"]["F2"] = {"score": 3.4, "evidence": "E2"}  # -0.8 regression!
+    r2_score = score_design(r2_ev)
+
+    r1_presc = {
+        "syndromes": [
+            {"id": "SYN-01", "name": "移瞄耦合/操控锁死致风筝死锁", "severity": "P0"},
+            {"id": "SYN-02", "name": "过早 Grokking 与白板数值海绵", "severity": "P1"},
+        ],
+        "prescriptions": [],
+    }
+    r2_presc = {
+        "syndromes": [
+            {"id": "SYN-02", "name": "过早 Grokking 与白板数值海绵", "severity": "P1"},
+        ],
+        "prescriptions": [],
+    }
+
+    # Without previous inputs -> backward-compatible 8-section format
+    md_single = generate_report(design_score=r2_score, prescriptions=r2_presc)
+    assert "## 8." in md_single
+    assert "## 9." not in md_single
+
+    # With previous inputs -> evolution table + redline diff + syndrome closure + regression alert
+    md_evo = generate_report(
+        design_score=r2_score,
+        prescriptions=r2_presc,
+        previous_score=r1_score,
+        previous_prescriptions=r1_presc,
+    )
+    assert "跨轮设计演进对比" in md_evo
+    assert "DR-01" in md_evo and "DR-04" in md_evo and "DR-06" in md_evo
+    assert "SYN-01" in md_evo and "SYN-02" in md_evo
+    assert "退步告警" in md_evo
+    assert "-0.8" in md_evo or "-0.80" in md_evo
+
+    # CLI end-to-end
+    p1 = tmp_path / "r1_score.json"
+    p2 = tmp_path / "r2_score.json"
+    pr1 = tmp_path / "r1_presc.json"
+    pr2 = tmp_path / "r2_presc.json"
+    rep = tmp_path / "evo_report.md"
+    p1.write_text(json.dumps(r1_score, ensure_ascii=False), encoding="utf-8")
+    p2.write_text(json.dumps(r2_score, ensure_ascii=False), encoding="utf-8")
+    pr1.write_text(json.dumps(r1_presc, ensure_ascii=False), encoding="utf-8")
+    pr2.write_text(json.dumps(r2_presc, ensure_ascii=False), encoding="utf-8")
+    rc = cli_main(
+        [
+            "report",
+            "--design-score",
+            str(p2),
+            "--prescriptions",
+            str(pr2),
+            "--previous-score",
+            str(p1),
+            "--previous-prescriptions",
+            str(pr1),
+            "--out",
+            str(rep),
+        ]
+    )
+    assert rc == 0
+    rep_txt = rep.read_text(encoding="utf-8")
+    assert "跨轮设计演进对比" in rep_txt and "退步告警" in rep_txt
+
+
+def test_v11_pacing_short_session_relief_warning_and_upper_ceiling_saturated() -> None:
+    from design_eval.pacing_curve import analyze_pacing
+
+    # 60s short session with peaks and no relief -> explicit warning (not silent pass)
+    short_no_relief = {
+        "genre": "action",
+        "first_feedback_hook_s": 8.0,
+        "total_duration_s": 60.0,
+        "segments": [
+            {"start_s": 0, "end_s": 10, "phase": "hook", "intensity": 35},
+            {"start_s": 10, "end_s": 35, "phase": "peak", "intensity": 80},
+            {"start_s": 35, "end_s": 60, "phase": "boss", "intensity": 92},
+        ],
+    }
+    res_short = analyze_pacing(short_no_relief)
+    assert res_short["status"] == "warning"
+    assert any("喘息" in w or "短局" in w for w in res_short["warnings"])
+
+    # 60s short session with >= 8% relief -> passes cleanly
+    short_with_relief = {
+        "genre": "action",
+        "first_feedback_hook_s": 8.0,
+        "total_duration_s": 60.0,
+        "segments": [
+            {"start_s": 0, "end_s": 10, "phase": "hook", "intensity": 35},
+            {"start_s": 10, "end_s": 32, "phase": "peak", "intensity": 80},
+            {"start_s": 32, "end_s": 38, "phase": "relief", "intensity": 20},
+            {"start_s": 38, "end_s": 60, "phase": "boss", "intensity": 92},
+        ],
+    }
+    res_ok = analyze_pacing(short_with_relief)
+    assert res_ok["status"] == "pass"
+    assert res_ok["persona_gradient"]["upper_ceiling_saturated"] is False
+
+    # Upper ceiling saturated: mid >= 0.95 and skilled >= 0.95
+    saturated_doc = dict(short_with_relief)
+    saturated_doc["personas"] = {
+        "novice": {"win_rate": 0.20},
+        "mid": {"win_rate": 0.96},
+        "skilled": {"win_rate": 0.98},
+        "learner": {"win_rate": 0.50},
+    }
+    res_sat = analyze_pacing(saturated_doc)
+    assert res_sat["persona_gradient"]["upper_ceiling_saturated"] is True
+    assert any("饱和" in w or "封顶" in w for w in res_sat["warnings"])
+
+
+def test_v11_cross_repo_report_cli_signature_fixed() -> None:
+    from design_eval.prescribe import build_prescriptions, render_advice_markdown
+    from design_eval.tasks import render_design_task_card
+
+    expected_cmd = (
+        "python -B playtest_eval_cli.py report r2/metrics.json r2/primary.json "
+        "r2/merged.json r2/gate-internal.json --previous-merged r1/merged.json "
+        "--findings r2/findings.json --video r2/video-score.json --out r2/report.md"
+    )
+    pt = {"dimensions": {"D6": {"effective_score": 2.4, "evidence_level": "E3"}}}
+    pr = build_prescriptions(playtest_scores=pt, genre="action")
+    md = render_advice_markdown(pr)
+    card = render_design_task_card(pr["prescriptions"][0])
+
+    assert expected_cmd in md
+    assert expected_cmd in card
+    assert "--merged " not in md
+    assert "--merged " not in card
+
 

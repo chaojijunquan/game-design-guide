@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from .schema import (
@@ -12,9 +13,389 @@ from .schema import (
     SCORING_VERSION,
     as_float,
     load_rules_json,
+    make_redline,
     normalize_genre,
     round_half_up,
 )
+
+_CLOSED_STATUSES = {"closed", "resolved", "fixed", "closed_verified", "wontfix", "rejected", "duplicate"}
+
+
+def _norm_entropy(counts: Iterable[float]) -> Optional[float]:
+    vals = [float(x) for x in counts if float(x) > 0.0]
+    if len(vals) < 2:
+        return None
+    total = sum(vals)
+    if total <= 0.0:
+        return None
+    h = -sum((v / total) * math.log2(v / total) for v in vals)
+    return round_half_up(h / math.log2(len(vals)), 4)
+
+
+def _pick_evidence_level(levels: Iterable[str], *, has_metrics: bool = False) -> str:
+    clean = [str(lv or "").strip().upper() for lv in levels if str(lv or "").strip()]
+    valid = [lv for lv in clean if lv in ("E1", "E2", "E3")]
+    if not valid:
+        return "E2" if has_metrics else "E0"
+    if all(lv == "E3" for lv in valid):
+        return "E3"
+    if any(lv in ("E2", "E3") for lv in valid):
+        return "E2"
+    return "E1"
+
+
+def _extract_persona_wr(personas: Mapping[str, Any], *names: str) -> Optional[float]:
+    for name in names:
+        node = personas.get(name)
+        if node is None:
+            continue
+        wr = as_float(node.get("win_rate") if isinstance(node, Mapping) else node)
+        if wr is not None:
+            return wr
+    return None
+
+
+def synthesize_evidence_from_playtest(
+    playtest_scores: Optional[Mapping[str, Any]],
+    playtest_metrics: Optional[Mapping[str, Any]] = None,
+    playtest_findings: Optional[Any] = None,
+    playtest_brief: Optional[Mapping[str, Any]] = None,
+    genre: Optional[str] = None,
+    *,
+    rules: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Synthesize F1-F8 design evidence honestly from game-playtest-guide outputs.
+
+    Always sets `calibrated=False` (strict AI 4.5 cap) and auto-attaches DR-06 / DR-02
+    when telemetry proves slow opening hook or single-build dominance.
+    """
+    r = rules or load_rules_json()
+    pt_s = playtest_scores if isinstance(playtest_scores, Mapping) else {}
+    pt_m = playtest_metrics if isinstance(playtest_metrics, Mapping) else {}
+    pt_b = playtest_brief if isinstance(playtest_brief, Mapping) else {}
+
+    inferred_genre = (
+        genre
+        or pt_b.get("genre_profile")
+        or pt_s.get("genre")
+        or pt_m.get("genre")
+        or "action"
+    )
+    g = normalize_genre(inferred_genre)
+
+    pt_dims = pt_s.get("dimensions") if isinstance(pt_s.get("dimensions"), Mapping) else {}
+    summary = pt_m.get("summary") if isinstance(pt_m.get("summary"), Mapping) else {}
+    personas = pt_m.get("personas") if isinstance(pt_m.get("personas"), Mapping) else {}
+
+    def _get_metric(key: str) -> Any:
+        if key in summary and summary[key] is not None:
+            return summary[key]
+        return pt_m.get(key)
+
+    def _pt(dim: str) -> Tuple[Optional[float], Optional[str], str]:
+        ent = pt_dims.get(dim)
+        if not isinstance(ent, Mapping):
+            return None, None, ""
+        sc = as_float(ent.get("effective_score", ent.get("score")))
+        lv = str(ent.get("evidence_level") or ent.get("evidence") or ("E2" if sc is not None else "E0")).strip().upper()
+        nt = str(ent.get("deduction_note") or ent.get("note") or "").strip()
+        return sc, (lv if sc is not None else None), nt
+
+    raw_findings: List[Mapping[str, Any]] = []
+    if isinstance(playtest_findings, Mapping) and isinstance(playtest_findings.get("items"), list):
+        raw_findings = [x for x in playtest_findings["items"] if isinstance(x, Mapping)]
+    elif isinstance(playtest_findings, list):
+        raw_findings = [x for x in playtest_findings if isinstance(x, Mapping)]
+    active_findings = [
+        f for f in raw_findings if str(f.get("status") or "active").strip().lower() not in _CLOSED_STATUSES
+    ]
+
+    d1, d1_lv, _ = _pt("D1")
+    d4, d4_lv, _ = _pt("D4")
+    d5, d5_lv, _ = _pt("D5")
+    d6, d6_lv, _ = _pt("D6")
+    d7, d7_lv, _ = _pt("D7")
+    d8, d8_lv, _ = _pt("D8")
+    d9, d9_lv, _ = _pt("D9")
+    d10, d10_lv, _ = _pt("D10")
+
+    first_s = as_float(_get_metric("first_success_p50_s"))
+    unfair = as_float(_get_metric("unfair_death_ratio"))
+    dom_share = as_float(_get_metric("dominant_strategy_share"))
+    enemy_raw = _get_metric("encountered_enemy_types")
+    if isinstance(enemy_raw, (list, tuple, set)):
+        enemy_types: Optional[int] = len(enemy_raw)
+    else:
+        ef = as_float(enemy_raw)
+        enemy_types = int(ef) if ef is not None else None
+
+    build_counts_raw = _get_metric("build_counts")
+    build_total = 0
+    build_max_share: Optional[float] = None
+    build_top_name = ""
+    build_vals: List[float] = []
+    if isinstance(build_counts_raw, Mapping):
+        for k, v in build_counts_raw.items():
+            fv = as_float(v)
+            if fv is not None and fv >= 0:
+                build_vals.append(fv)
+                build_total += int(round(fv))
+                if build_max_share is None or fv > build_max_share:
+                    build_max_share = fv
+                    build_top_name = str(k)
+        if build_total > 0 and build_max_share is not None:
+            build_max_share = round_half_up(build_max_share / build_total, 4)
+        else:
+            build_max_share = None
+
+    build_entropy = as_float(_get_metric("build_normalized_entropy"))
+    if build_entropy is None and len(build_vals) >= 2:
+        build_entropy = _norm_entropy(build_vals)
+
+    nov_wr = _extract_persona_wr(personas, "novice")
+    mid_wr = _extract_persona_wr(personas, "mid")
+    upper_wr = _extract_persona_wr(personas, "skilled", "serious")
+
+    redlines_detected: List[Dict[str, Any]] = []
+    if first_s is not None and first_s > 15.0:
+        redlines_detected.append(
+            make_redline(
+                "DR-06",
+                f"由试玩遥测自动挂接：首正反馈耗时 first_success_p50_s={first_s}s > 15s。",
+                r,
+            )
+        )
+    if build_total >= 10 and build_max_share is not None and build_max_share > 0.80:
+        redlines_detected.append(
+            make_redline(
+                "DR-02",
+                f"由试玩遥测自动挂接：构筑统计共 {build_total} 局，单一构筑 `{build_top_name}` 占比 {build_max_share * 100:.1f}% > 80%。",
+                r,
+            )
+        )
+
+    dims_out: Dict[str, Dict[str, Any]] = {}
+
+    def _emit(
+        fd: str,
+        score_val: Optional[float],
+        levels: List[Optional[str]],
+        refs: List[str],
+        notes: List[str],
+        *,
+        has_metrics: bool = False,
+    ) -> None:
+        non_null_levels = [lv for lv in levels if lv]
+        if score_val is None:
+            dims_out[fd] = {
+                "score": None,
+                "evidence": "E0",
+                "reference": ",".join(refs),
+                "note": "试玩产物未提供该维支撑数据（自动记 E0 未测）。",
+            }
+            return
+        ev_lv = _pick_evidence_level(non_null_levels, has_metrics=has_metrics)
+        if ev_lv not in ("E2", "E3"):
+            ev_lv = "E2"
+        dims_out[fd] = {
+            "score": round_half_up(max(1.0, min(5.0, float(score_val))), 2),
+            "evidence": ev_lv,
+            "reference": ",".join(refs) or f"playtest:{fd}",
+            "note": "；".join(n for n in notes if n),
+        }
+
+    # F1: D1 / first_success_p50_s
+    f1_refs: List[str] = []
+    f1_notes: List[str] = []
+    f1_sc: Optional[float] = d1
+    if d1 is not None:
+        f1_refs.append("playtest:D1")
+        f1_notes.append(f"由试玩 D1={d1} 自动映射")
+    if first_s is not None:
+        f1_refs.append("metrics:first_success_p50_s")
+        f1_notes.append(f"遥测首正反馈 P50={first_s}s")
+        metric_f1 = 4.2 if first_s <= 15.0 else (3.0 if first_s <= 30.0 else 2.2)
+        if f1_sc is None:
+            f1_sc = metric_f1
+        elif first_s > 30.0:
+            f1_sc = min(f1_sc, 2.8)
+            f1_notes.append("首反馈 >30s 触发诚实上限 2.8")
+        elif first_s > 15.0:
+            f1_sc = min(f1_sc, 3.5)
+            f1_notes.append("首反馈 >15s 触发 DR-06 与诚实上限 3.5")
+    _emit("F1", f1_sc, [d1_lv], f1_refs, f1_notes, has_metrics=(first_s is not None))
+
+    # F2: D1 + D4 / unfair_death_ratio
+    f2_vals = [x for x in (d1, d4) if x is not None]
+    f2_refs: List[str] = []
+    f2_notes: List[str] = []
+    if d1 is not None:
+        f2_refs.append("playtest:D1")
+    if d4 is not None:
+        f2_refs.append("playtest:D4")
+    f2_sc: Optional[float] = (sum(f2_vals) / len(f2_vals)) if f2_vals else None
+    if f2_vals:
+        f2_notes.append(
+            "由试玩 " + "+".join(f"{k}={v}" for k, v in (("D1", d1), ("D4", d4)) if v is not None) + " 自动合成"
+        )
+    if unfair is not None:
+        f2_refs.append("metrics:unfair_death_ratio")
+        f2_notes.append(f"遥测不公平死亡占比 {unfair * 100:.1f}%")
+        metric_f2 = 4.2 if unfair <= 0.05 else (3.2 if unfair <= 0.15 else 2.2)
+        if f2_sc is None:
+            f2_sc = metric_f2
+        elif unfair > 0.15:
+            f2_sc = min(f2_sc, 2.8)
+        elif unfair > 0.05:
+            f2_sc = min(f2_sc, 3.5)
+    _emit("F2", f2_sc, [d1_lv, d4_lv], f2_refs, f2_notes, has_metrics=(unfair is not None))
+
+    # F3: D6 (+ P0 findings context)
+    f3_refs: List[str] = []
+    f3_notes: List[str] = []
+    f3_sc: Optional[float] = d6
+    if d6 is not None:
+        f3_refs.append("playtest:D6")
+        f3_notes.append(f"由试玩 D6={d6} 自动映射 MDA/规则一致性")
+    p0_d6 = [
+        str(f.get("id") or f.get("title") or "P0")
+        for f in active_findings
+        if str(f.get("type") or "").upper() == "P0"
+        and (not f.get("dimensions") or "D6" in [str(x).upper() for x in (f.get("dimensions") or [])])
+    ]
+    if p0_d6:
+        f3_refs.append("findings:P0")
+        f3_notes.append(f"关联活跃 P0 发现：{', '.join(p0_d6[:3])}")
+        if f3_sc is not None:
+            f3_sc = min(f3_sc, 3.0)
+    _emit("F3", f3_sc, [d6_lv], f3_refs, f3_notes, has_metrics=False)
+
+    # F4: D6 (+ dominant_strategy_share / build_counts)
+    f4_refs: List[str] = []
+    f4_notes: List[str] = []
+    f4_sc: Optional[float] = d6
+    if d6 is not None:
+        f4_refs.append("playtest:D6")
+        f4_notes.append(f"由试玩 D6={d6} 自动映射有趣决策空间")
+    eff_dom = dom_share
+    if build_total >= 10 and build_max_share is not None:
+        f4_refs.append("metrics:build_counts")
+        f4_notes.append(f"构筑集中度 {build_max_share * 100:.1f}%（n={build_total}）")
+        eff_dom = max(eff_dom or 0.0, build_max_share)
+    elif dom_share is not None:
+        f4_refs.append("metrics:dominant_strategy_share")
+        f4_notes.append(f"单一策略占比 {dom_share * 100:.1f}%")
+    if eff_dom is not None:
+        if f4_sc is None:
+            f4_sc = 2.2 if eff_dom > 0.80 else (3.2 if eff_dom > 0.65 else 4.0)
+        elif eff_dom > 0.80:
+            f4_sc = min(f4_sc, 2.8)
+        elif eff_dom > 0.65:
+            f4_sc = min(f4_sc, 3.5)
+    _emit("F4", f4_sc, [d6_lv], f4_refs, f4_notes, has_metrics=(eff_dom is not None))
+
+    # F5: D5 + D9 + persona_win_rates
+    f5_vals = [x for x in (d5, d9) if x is not None]
+    f5_refs: List[str] = []
+    f5_notes: List[str] = []
+    if d5 is not None:
+        f5_refs.append("playtest:D5")
+    if d9 is not None:
+        f5_refs.append("playtest:D9")
+    f5_sc: Optional[float] = (sum(f5_vals) / len(f5_vals)) if f5_vals else None
+    if f5_vals:
+        f5_notes.append(
+            "由试玩 " + "+".join(f"{k}={v}" for k, v in (("D5", d5), ("D9", d9)) if v is not None) + " 自动合成"
+        )
+    has_persona = any(x is not None for x in (nov_wr, mid_wr, upper_wr))
+    if has_persona:
+        f5_refs.append("metrics:personas")
+        p_desc = ", ".join(
+            f"{k}={v * 100:.0f}%"
+            for k, v in (("novice", nov_wr), ("mid", mid_wr), ("skilled", upper_wr))
+            if v is not None
+        )
+        f5_notes.append(f"画像胜率({p_desc})")
+        inverted = (
+            (nov_wr is not None and upper_wr is not None and nov_wr > upper_wr + 1e-9)
+            or (mid_wr is not None and upper_wr is not None and mid_wr > upper_wr + 1e-9)
+        )
+        saturated = (
+            mid_wr is not None
+            and upper_wr is not None
+            and mid_wr >= 0.85
+            and upper_wr >= 0.85
+            and abs(upper_wr - mid_wr) < 0.10
+        )
+        if f5_sc is None:
+            f5_sc = 2.5 if inverted else (3.2 if saturated else 3.8)
+        elif inverted:
+            f5_sc = min(f5_sc, 3.0)
+            f5_notes.append("画像梯度倒挂")
+        elif saturated:
+            f5_sc = min(f5_sc, 3.5)
+            f5_notes.append("上端胜率封顶饱和")
+    _emit("F5", f5_sc, [d5_lv, d9_lv], f5_refs, f5_notes, has_metrics=has_persona)
+
+    # F6: D7 + encountered_enemy_types
+    f6_refs: List[str] = []
+    f6_notes: List[str] = []
+    f6_sc: Optional[float] = d7
+    if d7 is not None:
+        f6_refs.append("playtest:D7")
+        f6_notes.append(f"由试玩 D7={d7} 自动映射模式变奏")
+    if enemy_types is not None:
+        f6_refs.append("metrics:encountered_enemy_types")
+        f6_notes.append(f"实遇敌种数={enemy_types}")
+        metric_f6 = 2.2 if enemy_types <= 1 else (3.0 if enemy_types == 2 else (3.8 if enemy_types == 3 else 4.2))
+        if f6_sc is None:
+            f6_sc = metric_f6
+        elif enemy_types <= 1:
+            f6_sc = min(f6_sc, 3.0)
+    _emit("F6", f6_sc, [d7_lv], f6_refs, f6_notes, has_metrics=(enemy_types is not None))
+
+    # F7: D8 + build_normalized_entropy
+    f7_refs: List[str] = []
+    f7_notes: List[str] = []
+    f7_sc: Optional[float] = d8
+    if d8 is not None:
+        f7_refs.append("playtest:D8")
+        f7_notes.append(f"由试玩 D8={d8} 自动映射构筑协同")
+    if build_entropy is not None:
+        f7_refs.append("metrics:build_normalized_entropy")
+        f7_notes.append(f"构筑归一化熵 H_norm={build_entropy:.2f}")
+        metric_f7 = 2.2 if build_entropy < 0.4 else (3.2 if build_entropy < 0.7 else 4.2)
+        if f7_sc is None:
+            f7_sc = metric_f7
+        elif build_entropy < 0.5:
+            f7_sc = min(f7_sc, 3.2)
+    _emit("F7", f7_sc, [d8_lv], f7_refs, f7_notes, has_metrics=(build_entropy is not None))
+
+    # F8: D9 + D10
+    f8_vals = [x for x in (d9, d10) if x is not None]
+    f8_refs: List[str] = []
+    f8_notes: List[str] = []
+    if d9 is not None:
+        f8_refs.append("playtest:D9")
+    if d10 is not None:
+        f8_refs.append("playtest:D10")
+    f8_sc: Optional[float] = (sum(f8_vals) / len(f8_vals)) if f8_vals else None
+    if f8_vals:
+        f8_notes.append(
+            "由试玩 " + "+".join(f"{k}={v}" for k, v in (("D9", d9), ("D10", d10)) if v is not None) + " 自动合成长线经济/动机"
+        )
+    _emit("F8", f8_sc, [d9_lv, d10_lv], f8_refs, f8_notes, has_metrics=False)
+
+    title = str(pt_b.get("game") or pt_s.get("title") or "Playtest-Synthesized Design Evidence").strip()
+    return {
+        "title": title,
+        "genre": g,
+        "calibrated": False,
+        "human_playtesters": 0,
+        "synthesized_from_playtest": True,
+        "dimensions": dims_out,
+        "redlines_detected": redlines_detected,
+    }
 
 
 def _dedup_redlines(items: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:

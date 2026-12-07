@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional
 
-from .schema import ALL_DIMS
+from .schema import ALL_DIMS, as_float, round_half_up
 
 
 def _fmt(val: Any) -> str:
@@ -13,6 +13,139 @@ def _fmt(val: Any) -> str:
     if isinstance(val, float):
         return f"{val:.2f}".rstrip("0").rstrip(".")
     return str(val)
+
+
+def _fmt_delta(delta: Optional[float]) -> str:
+    if delta is None:
+        return "-"
+    sign = "+" if delta > 0 else ""
+    return f"{sign}{delta:.2f}"
+
+
+def _render_evolution_section(
+    *,
+    design_score: Mapping[str, Any],
+    prescriptions: Mapping[str, Any],
+    previous_score: Optional[Mapping[str, Any]],
+    previous_prescriptions: Optional[Mapping[str, Any]],
+) -> List[str]:
+    lines: List[str] = ["", "## 9. 跨轮设计演进对比（上轮 -> 本轮）", ""]
+
+    if isinstance(previous_score, Mapping):
+        prev_w = previous_score.get("weighted") if isinstance(previous_score.get("weighted"), Mapping) else {}
+        cur_w = design_score.get("weighted") if isinstance(design_score.get("weighted"), Mapping) else {}
+        p_tot = as_float(prev_w.get("total"))
+        c_tot = as_float(cur_w.get("total"))
+        p_part = as_float(prev_w.get("partial_renormalized"))
+        c_part = as_float(cur_w.get("partial_renormalized"))
+
+        tot_delta = round_half_up(c_tot - p_tot, 2) if (p_tot is not None and c_tot is not None) else None
+        part_delta = round_half_up(c_part - p_part, 2) if (p_part is not None and c_part is not None) else None
+
+        lines.append(
+            f"- **加权总分演进**：`{_fmt(p_tot)}` -> `{_fmt(c_tot)}`（Delta `{_fmt_delta(tot_delta)}`）"
+            + (
+                f"；已测重归一参考分：`{_fmt(p_part)}` -> `{_fmt(c_part)}`（Delta `{_fmt_delta(part_delta)}`）"
+                if (p_part is not None or c_part is not None)
+                else ""
+            )
+        )
+        lines.extend(
+            [
+                "",
+                "### F1–F8 逐维分数演进",
+                "",
+                "| 维度 | 名称 | 上轮有效分 | 本轮有效分 | Delta | 演进状态 |",
+                "| --- | --- | ---: | ---: | ---: | --- |",
+            ]
+        )
+
+        prev_dims = previous_score.get("dimensions") if isinstance(previous_score.get("dimensions"), Mapping) else {}
+        cur_dims = design_score.get("dimensions") if isinstance(design_score.get("dimensions"), Mapping) else {}
+        regressions: List[str] = []
+
+        for fd in ALL_DIMS:
+            pe = prev_dims.get(fd) if isinstance(prev_dims.get(fd), Mapping) else {}
+            ce = cur_dims.get(fd) if isinstance(cur_dims.get(fd), Mapping) else {}
+            name = str(ce.get("name") or pe.get("name") or fd)
+            pv = as_float(pe.get("effective_score"))
+            cv = as_float(ce.get("effective_score"))
+            delta = round_half_up(cv - pv, 2) if (pv is not None and cv is not None) else None
+            if delta is None:
+                tag = "数据不全"
+            elif delta <= -0.5:
+                tag = "⚠️ **退步告警**"
+                regressions.append(f"`{fd}` {name}（{_fmt(pv)} -> {_fmt(cv)}，Delta `{_fmt_delta(delta)}`）")
+            elif delta < 0:
+                tag = "轻微回落"
+            elif delta >= 0.5:
+                tag = "显著提升"
+            elif delta > 0:
+                tag = "小幅提升"
+            else:
+                tag = "持平"
+            lines.append(f"| {fd} | {name} | {_fmt(pv)} | {_fmt(cv)} | {_fmt_delta(delta)} | {tag} |")
+
+        if regressions:
+            lines.extend(
+                [
+                    "",
+                    f"> **【退步告警】** 检测到单维退步 `>= 0.5`：{'；'.join(regressions)}。须立即核查是否触发「改 A 坏 B」，未复盘前不得关闭对应改造卡。",
+                ]
+            )
+
+        # Redline diff
+        prev_rls = {
+            str(r.get("code")): str(r.get("title") or r.get("code"))
+            for r in (previous_score.get("redlines") or [])
+            if isinstance(r, Mapping) and r.get("code")
+        }
+        cur_rls = {
+            str(r.get("code")): str(r.get("title") or r.get("code"))
+            for r in (design_score.get("redlines") or [])
+            if isinstance(r, Mapping) and r.get("code")
+        }
+        cleared = sorted(set(prev_rls) - set(cur_rls))
+        added = sorted(set(cur_rls) - set(prev_rls))
+        persisted = sorted(set(prev_rls) & set(cur_rls))
+        lines.extend(
+            [
+                "",
+                "### 红线消解清单（DR-01..DR-06）",
+                "",
+                "- **已消除**：" + (", ".join(f"`{c}` {prev_rls[c]}" for c in cleared) if cleared else "无"),
+                "- **新增**：" + (", ".join(f"`{c}` {cur_rls[c]}" for c in added) if added else "无"),
+                "- **存留**：" + (", ".join(f"`{c}` {cur_rls[c]}" for c in persisted) if persisted else "无"),
+            ]
+        )
+
+    if isinstance(previous_prescriptions, Mapping):
+        prev_syns = {
+            str(s.get("id")): str(s.get("name") or s.get("id"))
+            for s in (previous_prescriptions.get("syndromes") or [])
+            if isinstance(s, Mapping) and s.get("id")
+        }
+        cur_syns = {
+            str(s.get("id")): str(s.get("name") or s.get("id"))
+            for s in (prescriptions.get("syndromes") or [])
+            if isinstance(s, Mapping) and s.get("id")
+        }
+        cured = sorted(set(prev_syns) - set(cur_syns))
+        still_active = sorted(set(prev_syns) & set(cur_syns))
+        new_syns = sorted(set(cur_syns) - set(prev_syns))
+        lines.extend(
+            [
+                "",
+                "### 症候群闭环清单（SYN-*）",
+                "",
+                "- **已治愈**：" + (", ".join(f"`{sid}` {prev_syns[sid]}" for sid in cured) if cured else "无"),
+                "- **仍活跃**：" + (", ".join(f"`{sid}` {cur_syns[sid]}" for sid in still_active) if still_active else "无"),
+                "- **新增**：" + (", ".join(f"`{sid}` {cur_syns[sid]}" for sid in new_syns) if new_syns else "无"),
+            ]
+        )
+
+    lines.append("")
+    return lines
 
 
 def generate_report(
@@ -24,6 +157,8 @@ def generate_report(
     economy_sim: Optional[Mapping[str, Any]] = None,
     pacing_curve: Optional[Mapping[str, Any]] = None,
     prescriptions: Optional[Mapping[str, Any]] = None,
+    previous_score: Optional[Mapping[str, Any]] = None,
+    previous_prescriptions: Optional[Mapping[str, Any]] = None,
 ) -> str:
     """Render a fixed 8-section Markdown Game Design Review & Prescription Report."""
     ds = design_score or {}
@@ -153,4 +288,13 @@ def generate_report(
             "",
         ]
     )
+    if previous_score is not None or previous_prescriptions is not None:
+        lines.extend(
+            _render_evolution_section(
+                design_score=ds,
+                prescriptions=pr,
+                previous_score=previous_score,
+                previous_prescriptions=previous_prescriptions,
+            )
+        )
     return "\n".join(lines)

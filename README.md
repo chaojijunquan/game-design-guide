@@ -252,11 +252,11 @@ curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/mai
 | `loop-audit` | 审计 Koster 原子循环五拍、Hodent 30s 窗口未组块新概念 `≤3`（`DR-04`）、四步教学覆盖度与优雅度 |
 | `choice-audit` | 计算香农归一化熵 $H_{\text{norm}}$、支配策略 `>65%` 告警 / `>80%` `DR-02`、三角性、Keystone 占比（`DR-05`）与协同连通度 |
 | `economy-sim` | 确定性种子 Machinations 蒙特卡洛模拟器（`--turns/--runs/--seed`），检出死锁率、通胀比、通缩与套利环（`DR-03`） |
-| `pacing-curve` | 审计首反馈钩子、喘息谷 `15–25%`、连续高压 `>120s` 与空等 `≥15%`（`DR-06`）、四画像梯度，支持 `--svg` 导出曲线图 |
-| `score` | 计算 `F1–F8` 八维加权分、`E0–E3` 与 AI `4.5` 硬封顶、未测诚实重归一及 `DR-01..DR-06` 汇总 |
-| `prescribe` | 跨仓桥接：直接消费 `game-playtest-guide` 的 `merged/metrics/findings/video-score.json` 输出 `design-prescriptions.json` + `design-advice.md` |
+| `pacing-curve` | 审计首反馈钩子、喘息谷 `15–25%`（含 `45–90s` 短局 `<8%` 告警）、连续高压 `>120s` 与空等 `≥15%`（`DR-06`）、四画像梯度与上端饱和检测，支持 `--svg` 导出曲线图 |
+| `score` | 计算 `F1–F8` 八维加权分、`E0–E3` 与 AI `4.5` 硬封顶、未测诚实重归一及 `DR-01..DR-06` 汇总；支持 `--from-playtest-*` 从评测产物一键自动合成证据（可与显式输入合并覆盖） |
+| `prescribe` | 跨仓桥接：直接消费 `game-playtest-guide` 产物输出 `SYN-01..SYN-05` 消歧诊断、`design-prescriptions.json` + `design-advice.md`；支持 `--auto-design-score` 自动合成参考设计分 |
 | `tasks` | 由 `design-prescriptions.json` 写出 `tasks/GD01.md..GDnn.md` 施工设计卡（含 `confirmed/assumed/unknown` 三态与最小灰盒实验） |
-| `report` | 汇总全部子审计与处方，生成固定八节 Markdown 游戏设计评审报告 |
+| `report` | 汇总全部子审计与处方，生成固定八节 Markdown 游戏设计评审报告；传入 `--previous-score` / `--previous-prescriptions` 时自动输出跨轮演进对比、红线/症候群闭环清单与 `≥ 0.5` 单维退步告警 |
 | `route` | 按维度、发现类型或症状关键词输出五仓正交分流路由与目标技能 |
 
 核心示例：
@@ -272,15 +272,24 @@ python -B tools/design_eval_cli.py choice-audit templates/choice-table.example.j
 python -B tools/design_eval_cli.py economy-sim templates/economy-graph.example.json --turns 30 --runs 200 --seed 42
 python -B tools/design_eval_cli.py pacing-curve templates/pacing-timeline.example.json --svg out/pacing.svg
 
-# 消费 game-playtest-guide 脱敏样例一键开具玩法改造处方与 GDxx.md 任务卡
+# 从试玩评测产物一键合成 F1-F8 参考设计分（仍严格保持 AI 4.5 硬封顶）
+python -B tools/design_eval_cli.py score \
+  --from-playtest-scores fixtures/arena-dodge-playtest-sample/merged.json \
+  --from-playtest-metrics fixtures/arena-dodge-playtest-sample/metrics.json \
+  --from-playtest-findings fixtures/arena-dodge-playtest-sample/findings.json \
+  --out out/score.json
+
+# 消费 game-playtest-guide 脱敏样例一键开具玩法改造处方与 GDxx.md 任务卡（可选 --auto-design-score）
 python -B tools/design_eval_cli.py prescribe \
   --playtest-scores fixtures/arena-dodge-playtest-sample/merged.json \
   --playtest-metrics fixtures/arena-dodge-playtest-sample/metrics.json \
   --playtest-findings fixtures/arena-dodge-playtest-sample/findings.json \
   --playtest-video fixtures/arena-dodge-playtest-sample/video-score.json \
-  --genre action --out-dir out/prescribe
+  --auto-design-score --genre action --out-dir out/prescribe
 python -B tools/design_eval_cli.py tasks out/prescribe/design-prescriptions.json --out out/tasks
 python -B tools/design_eval_cli.py report --design-score out/score.json --prescriptions out/prescribe/design-prescriptions.json --out out/report.md
+# 跨轮演进对比（新增 F1-F8 Delta、红线/SYN-* 闭环与 >=0.5 退步告警）
+python -B tools/design_eval_cli.py report --design-score r2/score.json --prescriptions r2/design-prescriptions.json --previous-score r1/score.json --previous-prescriptions r1/design-prescriptions.json --out r2/evolution-report.md
 ```
 
 ---

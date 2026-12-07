@@ -154,7 +154,7 @@ def render_design_task_card(
             f"- **跨仓交接说明**：{rt.get('handoff_note', '实验通过后按五仓职责交接实现。')}",
             "- 灰盒实验验证通过并合入主分支后，必须回到 `game-playtest-guide` 同口径复测并执行防回退对照：",
             "  ```bash",
-            "  python -B playtest_eval_cli.py report --previous-merged r1/merged.json --merged r2/merged.json --findings r2/findings.json --out r2/report.md",
+            "  python -B playtest_eval_cli.py report r2/metrics.json r2/primary.json r2/merged.json r2/gate-internal.json --previous-merged r1/merged.json --findings r2/findings.json --video r2/video-score.json --out r2/report.md",
             "  ```",
             "- 确认目标维度达标且既有高分维度与 L 亮点无 `>= 0.5` 分回退，方可关闭本卡。",
             "",

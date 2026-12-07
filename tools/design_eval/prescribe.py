@@ -11,6 +11,9 @@ from .schema import (
     normalize_genre,
     round_half_up,
 )
+from .scorer import score_design, synthesize_evidence_from_playtest
+
+SYN01_COUPLING_KEYWORDS: Tuple[str, ...] = ("耦合", "朝向锁", "锁死", "风筝", "coupled", "aim lock")
 
 CLOSED_STATUSES = {"closed", "resolved", "fixed", "closed_verified", "wontfix", "rejected", "duplicate"}
 
@@ -720,10 +723,15 @@ def diagnose_syndromes(
     playtest_findings: Optional[Any] = None,
     design_score: Optional[Mapping[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Detect cross-dimensional compound design syndromes (SYN-01..SYN-04)."""
+    """Detect cross-dimensional compound design syndromes (SYN-01..SYN-05)."""
     pt_dims = (
         playtest_scores.get("dimensions")
         if isinstance(playtest_scores, Mapping) and isinstance(playtest_scores.get("dimensions"), Mapping)
+        else {}
+    )
+    ds_dims = (
+        design_score.get("dimensions")
+        if isinstance(design_score, Mapping) and isinstance(design_score.get("dimensions"), Mapping)
         else {}
     )
 
@@ -733,18 +741,49 @@ def diagnose_syndromes(
             return None
         return as_float(ent.get("effective_score", ent.get("score")))
 
+    def _f(dim: str) -> Optional[float]:
+        ent = ds_dims.get(dim)
+        if not isinstance(ent, Mapping):
+            return None
+        return as_float(ent.get("effective_score", ent.get("score")))
+
     d1, d2, d4, d5 = _d("D1"), _d("D2"), _d("D4"), _d("D5")
     d6, d7, d8, d9, d10 = _d("D6"), _d("D7"), _d("D8"), _d("D9"), _d("D10")
+    f3, f4, f5 = _f("F3"), _f("F4"), _f("F5")
+
+    active_findings = _extract_findings(playtest_findings)
+    coupling_hits: List[str] = []
+    for f in active_findings:
+        blob = " ".join(
+            str(f.get(k) or "") for k in ("title", "fact", "reason")
+        ).lower()
+        for kw in SYN01_COUPLING_KEYWORDS:
+            if kw in blob:
+                fid = str(f.get("id") or kw)
+                tag = f"finding:{fid}"
+                if tag not in coupling_hits:
+                    coupling_hits.append(tag)
+                break
 
     syndromes: List[Dict[str, Any]] = []
 
-    # SYN-01: D2 < 3.5 and (D5 < 3.5 or D6 < 3.5)
-    if d2 is not None and d2 < 3.5 and ((d5 is not None and d5 < 3.5) or (d6 is not None and d6 < 3.5)):
+    # SYN-01 (disambiguated): requires D2 < 3.5 AND substantial coupling evidence:
+    # (1) D6 < 3.5, OR (2) F3 < 3.5 or F4 < 3.5, OR (3) active finding matches coupling keywords.
+    has_d6_low = d6 is not None and d6 < 3.5
+    has_f34_low = (f3 is not None and f3 < 3.5) or (f4 is not None and f4 < 3.5)
+    has_coupling_finding = bool(coupling_hits)
+    if d2 is not None and d2 < 3.5 and (has_d6_low or has_f34_low or has_coupling_finding):
         trig = [f"D2={d2}"]
+        if has_d6_low:
+            trig.append(f"D6={d6}")
+        if f3 is not None and f3 < 3.5:
+            trig.append(f"F3={f3}")
+        if f4 is not None and f4 < 3.5:
+            trig.append(f"F4={f4}")
         if d5 is not None and d5 < 3.5:
             trig.append(f"D5={d5}")
-        if d6 is not None and d6 < 3.5:
-            trig.append(f"D6={d6}")
+        for tag in coupling_hits[:2]:
+            trig.append(tag)
         syndromes.append(
             {
                 "id": "SYN-01",
@@ -753,7 +792,7 @@ def diagnose_syndromes(
                 "triggered_dims": trig,
                 "related_design_dims": ["F3", "F4", "F5"],
                 "recommended_wave": WAVE_1,
-                "diagnosis": "操控约束（如移动与射击朝向锁死）导致玩家无法边退边打，直接连锁压垮战术决策空间（D6）与中段生存曲线（D5），单纯调怪数值治标不治本。",
+                "diagnosis": "操控约束（如移动与射击朝向锁死）导致玩家无法边退边打，直接连锁压垮战术决策空间（D6/F3/F4）与中段生存曲线（D5），单纯调怪数值治标不治本。",
                 "leverage_fix": "Wave 1 优先解耦移动向量与瞄准向量（独立瞄准或智能锁定最近威胁 + 主动冲刺），一次性释放风筝走位与四画像技巧差。",
             }
         )
@@ -812,6 +851,80 @@ def diagnose_syndromes(
             }
         )
 
+    # SYN-05: Upper ceiling saturation / high overall win rate AND threat concentration / balance alert
+    pt_m = playtest_metrics if isinstance(playtest_metrics, Mapping) else {}
+    ms = pt_m.get("summary") if isinstance(pt_m.get("summary"), Mapping) else {}
+    personas = pt_m.get("personas") if isinstance(pt_m.get("personas"), Mapping) else {}
+
+    def _p_wr(*keys: str) -> Tuple[Optional[float], str]:
+        for k in keys:
+            node = personas.get(k)
+            if node is None:
+                continue
+            wr = as_float(node.get("win_rate") if isinstance(node, Mapping) else node)
+            if wr is not None:
+                return wr, k
+        return None, ""
+
+    mid_wr, _ = _p_wr("mid")
+    upper_wr, upper_key = _p_wr("serious", "skilled")
+    overall_wr = as_float(
+        ms.get("overall_win_rate")
+        if ms.get("overall_win_rate") is not None
+        else (pt_m.get("overall_win_rate") if pt_m.get("overall_win_rate") is not None else ms.get("win_rate"))
+    )
+    max_death_share = as_float(
+        ms.get("max_death_cause_share")
+        if ms.get("max_death_cause_share") is not None
+        else pt_m.get("max_death_cause_share")
+    )
+    if max_death_share is None:
+        dc = ms.get("death_causes") if isinstance(ms.get("death_causes"), Mapping) else pt_m.get("death_causes")
+        if isinstance(dc, Mapping) and dc:
+            vals = [float(v) for v in (as_float(x) for x in dc.values()) if v is not None and v >= 0]
+            tot = sum(vals)
+            if tot > 0:
+                max_death_share = round_half_up(max(vals) / tot, 4)
+
+    upper_saturated = (
+        mid_wr is not None
+        and upper_wr is not None
+        and mid_wr >= 0.85
+        and upper_wr >= 0.85
+        and abs(upper_wr - mid_wr) < 0.10
+    )
+    high_overall_wr = overall_wr is not None and overall_wr >= 0.55
+    threat_or_balance_alert = (
+        (d5 is not None and d5 < 3.5)
+        or (max_death_share is not None and max_death_share >= 0.65)
+        or (f5 is not None and f5 < 3.5)
+    )
+    if (upper_saturated or high_overall_wr) and threat_or_balance_alert:
+        trig5: List[str] = []
+        if upper_saturated:
+            trig5.append(f"mid_wr={mid_wr}")
+            trig5.append(f"{upper_key}_wr={upper_wr}")
+        if high_overall_wr:
+            trig5.append(f"overall_win_rate={overall_wr}")
+        if d5 is not None and d5 < 3.5:
+            trig5.append(f"D5={d5}")
+        if max_death_share is not None and max_death_share >= 0.65:
+            trig5.append(f"max_death_cause_share={max_death_share}")
+        if f5 is not None and f5 < 3.5:
+            trig5.append(f"F5={f5}")
+        syndromes.append(
+            {
+                "id": "SYN-05",
+                "name": "上端难度封顶与单一威胁致死集中",
+                "severity": "P1",
+                "triggered_dims": trig5,
+                "related_design_dims": ["F5", "F6"],
+                "recommended_wave": WAVE_3,
+                "diagnosis": "中高端画像（mid 与 serious/skilled）胜率双双触顶且区分度塌缩，同时下端或局部败局高度集中于单一杀手威胁，呈现「高手嫌太简单、新手被单一招秒杀」的割裂平衡态。",
+                "leverage_fix": "Wave 3 同步双向校准：下调新手单一杀手前摇/弹速释放下端存活空间，同时在终局波增设精英机制或高风险倍率拉开 mid 40-75% 与 serious 75-95% 区分度。",
+            }
+        )
+
     return syndromes
 
 
@@ -824,6 +937,7 @@ def build_prescriptions(
     playtest_brief: Optional[Mapping[str, Any]] = None,
     design_brief: Optional[Mapping[str, Any]] = None,
     design_score: Optional[Mapping[str, Any]] = None,
+    auto_design_score: bool = False,
     genre: Optional[str] = None,
     quality_bar: float = 4.0,
     rules: Optional[Mapping[str, Any]] = None,
@@ -841,12 +955,26 @@ def build_prescriptions(
     )
     g = normalize_genre(inferred_genre)
 
+    synthesized_design_score: Optional[Dict[str, Any]] = None
+    effective_design_score = design_score
+    if auto_design_score and effective_design_score is None and (playtest_scores is not None or playtest_metrics is not None):
+        ev_auto = synthesize_evidence_from_playtest(
+            playtest_scores,
+            playtest_metrics=playtest_metrics,
+            playtest_findings=playtest_findings,
+            playtest_brief=playtest_brief,
+            genre=g,
+            rules=r,
+        )
+        synthesized_design_score = score_design(ev_auto, genre=g, rules=r)
+        effective_design_score = synthesized_design_score
+
     intent_anchor = _extract_intent_anchor(playtest_brief=playtest_brief, design_brief=design_brief)
     syndromes = diagnose_syndromes(
         playtest_scores=playtest_scores,
         playtest_metrics=playtest_metrics,
         playtest_findings=playtest_findings,
-        design_score=design_score,
+        design_score=effective_design_score,
     )
 
     active_findings = _extract_findings(playtest_findings)
@@ -902,8 +1030,12 @@ def build_prescriptions(
             bucket["redlines"].append(redline)
 
     # 1. Inspect design_score (F1-F8)
-    if isinstance(design_score, Mapping):
-        d_dims = design_score.get("dimensions") if isinstance(design_score.get("dimensions"), Mapping) else {}
+    if isinstance(effective_design_score, Mapping):
+        d_dims = (
+            effective_design_score.get("dimensions")
+            if isinstance(effective_design_score.get("dimensions"), Mapping)
+            else {}
+        )
         for fdim in ALL_DIMS:
             entry = d_dims.get(fdim) if isinstance(d_dims.get(fdim), Mapping) else {}
             sc = as_float(entry.get("effective_score"))
@@ -920,7 +1052,7 @@ def build_prescriptions(
                     evidence_status=status,
                     priority=prio,
                 )
-        for rl in design_score.get("redlines") or []:
+        for rl in effective_design_score.get("redlines") or []:
             if not isinstance(rl, Mapping):
                 continue
             code = str(rl.get("code") or "")
@@ -1290,7 +1422,7 @@ def build_prescriptions(
         repo = it["five_repo_route"]["repo"]
         route_counts[repo] = route_counts.get(repo, 0) + 1
 
-    return {
+    out_doc: Dict[str, Any] = {
         "subcommand": "prescribe",
         "genre": g,
         "quality_bar": quality_bar,
@@ -1302,6 +1434,9 @@ def build_prescriptions(
         "keep_highlights": keep_highlights,
         "honest_note": "处方按经典设计理论透镜与试玩证据自动生成；实施任何大改前须先完成 30-60 分钟最小灰盒验证实验，并回传 game-playtest-guide 复测闭环。",
     }
+    if synthesized_design_score is not None:
+        out_doc["synthesized_design_score"] = synthesized_design_score
+    return out_doc
 
 
 def render_advice_markdown(doc: Mapping[str, Any]) -> str:
@@ -1436,7 +1571,7 @@ def render_advice_markdown(doc: Mapping[str, Any]) -> str:
             "",
             "- 每完成一个波次的灰盒验证并合入新构建后，必须回到 `game-playtest-guide` 使用**同口径脚本与四画像**复测并生成轮次对比报告：",
             "  ```bash",
-            "  python -B playtest_eval_cli.py report --previous-merged r1/merged.json --merged r2/merged.json --findings r2/findings.json --out r2/report.md",
+            "  python -B playtest_eval_cli.py report r2/metrics.json r2/primary.json r2/merged.json r2/gate-internal.json --previous-merged r1/merged.json --findings r2/findings.json --video r2/video-score.json --out r2/report.md",
             "  ```",
             "- **防回退硬线**：目标修复维度实测拉升达到质量线，且任意既有高分维度或 L 亮点指标（帧率、0 报错、输入 P95 <= 2 帧、首杀速度）不得出现 `>= 0.5` 分回退；真正好不好玩最终须经真人试玩校准。",
             "",
