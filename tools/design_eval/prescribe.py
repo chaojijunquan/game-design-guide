@@ -13,7 +13,19 @@ from .schema import (
 )
 from .scorer import score_design, synthesize_evidence_from_playtest
 
-SYN01_COUPLING_KEYWORDS: Tuple[str, ...] = ("耦合", "朝向锁", "锁死", "风筝", "coupled", "aim lock")
+SYN01_COUPLING_KEYWORDS: Tuple[str, ...] = (
+    "强耦合",
+    "移瞄耦合",
+    "朝向耦合",
+    "朝向锁",
+    "锁死",
+    "无法风筝",
+    "不能风筝",
+    "风筝死锁",
+    "coupled",
+    "aim lock",
+    "cannot kite",
+)
 
 CLOSED_STATUSES = {"closed", "resolved", "fixed", "closed_verified", "wontfix", "rejected", "duplicate"}
 
@@ -754,6 +766,8 @@ def diagnose_syndromes(
     active_findings = _extract_findings(playtest_findings)
     coupling_hits: List[str] = []
     for f in active_findings:
+        if str(f.get("type") or "").upper() == "L":
+            continue
         blob = " ".join(
             str(f.get(k) or "") for k in ("title", "fact", "reason")
         ).lower()

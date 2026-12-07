@@ -299,14 +299,14 @@ const dOut={};
 for(const fd of ALL_DIMS)dOut[fd]=fSc[fd].length?{score:rhu(fSc[fd].reduce((a,b)=>a + b,0)/ fSc[fd].length,2),evidence:fEv[fd],note:fNt[fd].join("；")}:{score:null,evidence:"E0",note:"未覆盖"};
 return scoreDesign({title:pt?.title||"Playtest-Derived",genre:normG(pt?.genre),calibrated:Boolean(pt?.calibrated),human_playtesters:pt?.human_playtesters||0,dimensions:dOut},[],rules);
 }
-const SYN1_KW=["耦合","朝向锁","锁死","风筝","coupled","aim lock"];
+const SYN1_KW=["强耦合","移瞄耦合","朝向耦合","朝向锁","锁死","无法风筝","不能风筝","风筝死锁","coupled","aim lock","cannot kite"];
 function diagnoseSyndromes(o={}){
 const pd=o.playtest_scores?.dimensions||{},dd=o.design_score?.dimensions||{},m=o.playtest_metrics||{},ms=m.summary||{},ps=m.personas||{};
 const gd=(s,k)=>num(s[k]?.effective_score??s[k]?.score);
 const[d1,d2,d4,d5,d6,d7,d8,d9,d10]=["D1","D2","D4","D5","D6","D7","D8","D9","D10"].map((k)=>gd(pd,k));
 const[f3,f4,f5]=["F3","F4","F5"].map((k)=>gd(dd,k));
 const af=(Array.isArray(o.playtest_findings)?o.playtest_findings:(o.playtest_findings?.items||[])).filter((f)=>f&&!CLOSED.has(String(f.status||"active").toLowerCase()));
-const kh=af.some((f)=>{const b=`${f.title || ""} ${f.fact || ""} ${f.reason || ""}`.toLowerCase();return SYN1_KW.some((k)=>b.includes(k));});
+const kh=af.some((f)=>{if(String(f.type||"").toUpperCase()==="L")return false;const b=`${f.title || ""} ${f.fact || ""} ${f.reason || ""}`.toLowerCase();return SYN1_KW.some((k)=>b.includes(k));});
 const out=[],pwr=(...ks)=>{for(const k of ks){const n=ps[k],v=num(n&&typeof n==="object"?n.win_rate:n);if(v!==null)return v;}return null;};
 if(d2!==null&&d2<3.5&&((d6!==null&&d6<3.5)||(f3!==null&&f3<3.5)||(f4!==null&&f4<3.5)||kh))out.push({id:"SYN-01",severity:"P0",recommended_wave:"Wave 1: 核心循环与体验止血"});
 if(d7!==null&&d7<3.5&&d8!==null&&d8<3.5)out.push({id:"SYN-02",severity:d10!==null&&d10<3.5?"P0":"P1",recommended_wave:"Wave 2: 有趣决策与构筑变奏"});

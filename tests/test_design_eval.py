@@ -1550,3 +1550,43 @@ def test_v11_cross_repo_report_cli_signature_fixed() -> None:
     assert "--merged " not in card
 
 
+def test_v11_syn01_ignores_positive_kiting_mentions_and_l_highlights() -> None:
+    from design_eval.prescribe import diagnose_syndromes
+
+    pt = {
+        "dimensions": {
+            "D2": {"effective_score": 3.0, "evidence_level": "E3"},
+            "D5": {"effective_score": 1.0, "evidence_level": "E3"},
+            "D6": {"effective_score": 3.9, "evidence_level": "E2"},
+        }
+    }
+    ds = {
+        "dimensions": {
+            "F3": {"effective_score": 3.8},
+            "F4": {"effective_score": 4.1},
+        }
+    }
+    findings = {
+        "items": [
+            {
+                "id": "F007",
+                "type": "P2",
+                "status": "active",
+                "title": "mid 100% 且 orbiter 占 85.7%",
+                "fact": "虽然边退边打风筝走位已经很流畅，但 orbiter 弹幕偏密。",
+            },
+            {
+                "id": "F-L-01",
+                "type": "L",
+                "status": "active",
+                "title": "智能锁敌与风筝走位优秀",
+                "fact": "解耦了移动和瞄准耦合问题。",
+            },
+        ]
+    }
+    syns = diagnose_syndromes(playtest_scores=pt, playtest_findings=findings, design_score=ds)
+    ids = [s["id"] for s in syns]
+    assert "SYN-01" not in ids
+
+
+
