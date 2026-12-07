@@ -106,17 +106,43 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "把核心动词（移动/冲刺/攻击）绑上同一正反馈环（如擦弹即充能、命中即掉落经验球）",
                 "首次失败时给出 1 句因果提示（死因 + 下一次解法）并提供一键 1 秒重开",
             ],
+            "platformer": [
+                "开场 10 秒内给一条安全必达跳跃/收集引路线（金币/光点弧线直指落点），零弹窗即上手",
+                "立即可用 80-120ms 土狼时间（Coyote Time）、100-140ms 跳跃缓冲与可变跳高，确保第一跳就利落",
+                "首次失误掉落后 0.5 秒无黑屏回弹至最近安全平台，保住流畅试错冲动",
+            ],
+            "shooter": [
+                "开场 8-12 秒内安排首个低甲靶标与明确爆头/击杀反馈，进场即可开火换弹",
+                "将核心射击闭环（瞄准→点射→掩体换弹→击杀补给）在首战 30 秒内跑通，删除前置长过场",
+                "把受击方向指示与低弹匣音效前置到第一场交火，让攻防信息即时闭环",
+            ],
             "card-rpg": [
                 "首回合手牌固定为 1 组低门槛协同牌，60 秒内完成首次破防/斩杀正反馈",
                 "用战场高亮和敌人明确攻击意图替代规则文字说明，确保首战建立「打牌→收益」闭环",
+            ],
+            "tower-defense": [
+                "首波前 20 秒给 1 个高辨识度路口建造位与足够资金，落塔即刻可见射程圈与首杀收益",
+                "为首波设计明确行进路径虚线与「提前开波领金币」按钮，消除开局干等感",
             ],
             "management": [
                 "开局直接给一个 30 秒内可闭合的微产出循环（建造→产出→即时到账升级）",
                 "前置首个里程碑奖励并清晰标示下一步最高杠杆操作，避免开局空等资源",
             ],
+            "survival-crafting": [
+                "开场 25 秒内把首堆采集物与首个可合成工具放在出生视野内，完成「采集→合成→提效」首闭环",
+                "开局直接给首个庇护所微目标与昼夜倒计时锚点，避免出生迷茫无事可做",
+            ],
             "puzzle": [
                 "第一关仅验证单一核心规则且无需试错猜谜，10 秒内触发首次「Aha!」顿悟反馈",
                 "把教学嵌进关内地形约束，零弹窗直接开玩",
+            ],
+            "narrative": [
+                "前 30 秒直接抛入首个戏剧冲突或悬念钩子，并给出 1 次立刻影响角色反应的有感交互抉择",
+                "删除开场长达 2 分钟的背景设定百科播报，把世界观切碎融进角色对白与现场物件交互",
+            ],
+            "pvp-party": [
+                "把对局开场 15 秒内设计为必发生首次交火/抢点或合作配合，进场即有击退/抢分即时反馈",
+                "局内倒地/出局后用短复活或观战互动填平空窗，结算后 3 秒内一键再来一局",
             ],
         },
         "numeric_band": "首正反馈耗时 P50 <= 15s（动作/解谜）或 <= 30s（卡牌/经营）；原子循环单拍 2-5s",
@@ -169,17 +195,43 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "拆分前 90 秒新概念：每 30 秒最多引入 2 个未组块机制，删减单步超过 45 字的文本",
                 "对屏幕外突袭或高速弹幕加边缘方向指示器，消除无预兆暴毙",
             ],
+            "platformer": [
+                "按任天堂四步做中学设计每一段新地形（安全演示→无死亡风险尝试→组合障碍→综合冲刺）",
+                "区分致命尖刺、可踩平台与背景装饰的明度/轮廓对比，并对掉落陷阱/移动机关加 0.5s 启动前摇",
+                "银河城锁钥门在地图与现场门框用统一图标示能（标明所需能力），消除迷路与假死路挫败",
+            ],
+            "shooter": [
+                "为高伤狙击/手雷/近战突袭配置清晰激光瞄准线、落点警告圈与空间音效方位提示，杜绝无征兆秒杀",
+                "前两场交火分批引入瞄准、掩体与战术装备（每 30 秒 ≤ 2 个新键位），用靶场实操替代按键说明书",
+                "统一命中反馈准星、护甲碎裂与受击方向弧，确保玩家 0.3 秒内读懂威胁来源",
+            ],
             "card-rpg": [
                 "敌方下回合完整意图（伤害/防御/异常）覆盖率拉到 >=95%，大招提前 1 回合蓄力预警",
                 "首战仅展示基础攻防与费用，词条关键词用悬停短卡分批解锁",
+            ],
+            "tower-defense": [
+                "波前清晰预览下波敌种、抗性（护甲/魔抗/飞行/隐身）与行进路线，杜绝无预告偷家崩盘",
+                "前 3 波只投放 2-3 种基础塔与 2 种基础怪，用悬停克制图标替代长段数值说明",
             ],
             "management": [
                 "资源缺口、危机与维护费提前 1-2 个周期预警并附因果链路高亮",
                 "面板信息分级折叠，30 秒内只暴露当前决策必需的 3 个核心指标",
             ],
+            "survival-crafting": [
+                "按工作台阶梯渐进解锁配方，初期制作栏仅显示当前可采集原料对应的 3-5 个必需配方",
+                "饥饿/体温/夜袭等致命生存阈值提前 1 个昼夜周期分级预警并附直观解法提示，避免莫名暴毙",
+            ],
             "puzzle": [
                 "违规或死局即时用高亮连线指出冲突源，而不是沉默失败",
                 "每引入一条新规则先给 1 关无干扰安全练习关，再与旧规则合流",
+            ],
+            "narrative": [
+                "前 3 分钟控制新登场人物与专有名词在 3 个以内，用角色立绘/表情与行动展露性格而非设定墙",
+                "关键线索与人物关系用轻量档案/关键词高亮随查随看，确保抉择前玩家清晰掌握利害背景",
+            ],
+            "pvp-party": [
+                "用 30 秒交互热身或场地地面光圈示能核心胜负规则，不靠开局文字弹窗讲解规则",
+                "敌我技能颜色/轮廓严格区分阵营，大招与环境灾害统一给 0.6-1.0s 视听前摇防混乱暴毙",
             ],
         },
         "numeric_band": "30s 窗口未组块概念 <= 3；单步说明 <= 45 字；伤害前摇 0.5-0.9s；不公平死亡 <= 5%",
@@ -232,17 +284,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "将孤立机制合并进核心循环（如把回血/输出/充能统一到主动进攻或擦弹风险动作上）",
                 "开工改数值前先完成证据三态评审（confirmed/assumed/unknown），避免治标不治本",
             ],
+            "platformer": [
+                "用 3-4 个核心移动动词（跑/跳/冲/抓墙）在地形与敌人间一物多用，优雅度 >= 1.8，砍掉一次性杂技机关",
+                "校验银河城锁钥拓扑图零软锁（任何钥匙不可置于其对应门之后），并让回溯路径自带新捷径爽感",
+            ],
+            "shooter": [
+                "统一 TTK、机动性与掩体设计服务同一 MDA（快节奏街机移动射击 vs 硬核战术架枪），消除规则撕裂",
+                "删减违背核心射击爽感的冗余惩罚（如无意义超长跑图或惩罚主动进攻的强制硬直）",
+            ],
             "card-rpg": [
                 "检查费用、过牌与构筑主题是否服务同一核心乐趣，砍掉拖慢节奏的纯杂牌与无意义过渡战",
                 "让同一核心关键词同时作用于攻防与资源循环，提升规则优雅度至 >= 1.8",
+            ],
+            "tower-defense": [
+                "让塔位拓扑、路径阻挡与技能触发统一服务策略阵地美学，删除与布防思考冲突的纯手速微操负担",
+                "精简重叠定位防御塔，使每座塔在克制矩阵中承担唯一清晰角色（优雅度 >= 1.6）",
             ],
             "management": [
                 "剥离与核心经营幻想冲突的纯手工重复点击惩罚，明确「策略取舍」还是「轻松建造」主轴",
                 "让同一核心资源同时牵动扩张与维护两张系统，减少孤立特例规则",
             ],
+            "survival-crafting": [
+                "把采集、建造、探索与生存压力统一进「基地庇护 ↔ 远征冒险」单一大环，砍掉与冒险割裂的纯家务数值条",
+                "用可升级自动化设施逐步替代中期重复手工操作，防止生存幻想退化为繁琐打工",
+            ],
             "puzzle": [
                 "砍掉破坏逻辑推导纯粹性的随机运气要素或无意义计时压迫",
                 "优先复用 3-4 条基础规则的组合边界来生成新谜题，优雅度 >= 2.0",
+            ],
+            "narrative": [
+                "确保交互机制直接服务目标情绪（悬疑推理/情感羁绊/道德两难），删除打断沉浸感的硬塞小游戏",
+                "把分支状态变量收敛到 3-5 条核心关系/立场轴，让每次选择都能在后续场景自然回响",
+            ],
+            "pvp-party": [
+                "明确「严肃竞技深度」或「派对混乱喜剧」主轴，禁止在同一主模式内混入相互拆台的随机秒杀与硬核惩罚",
+                "让地图机关、道具与角色能力围绕核心对抗目标产生可读交互（优雅度 >= 1.6）",
             ],
         },
         "numeric_band": "MDA 主副靶心 <= 3 项；MDA 冲突数 = 0；规则优雅度 >= 1.5（卡牌 >= 1.8，解谜 >= 2.0）",
@@ -296,17 +372,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "为每个选项补齐「明确代价 + 情境优势」，削弱使用率 >80% 的支配招式并拉抬冷门战术",
                 "确保每 10-20 秒出现一次「贪输出/贪资源 vs 保生存」的风险回报三角抉择",
             ],
+            "platformer": [
+                "在主路径外铺设「稳健低收益主路 vs 高风险高回报捷径/隐藏收集」双轨地形，制造实时走位权衡",
+                "给冲刺/格挡/蓄力跳赋予明确代价（冷却/落地硬直/资源消耗），避免单一无敌招通吃全关",
+            ],
+            "shooter": [
+                "建立「正面掩体架枪 vs 侧翼包抄高风险高回报 vs 道具压制」空间三角，杜绝单一蹲点通解",
+                "拉开枪械交战距离、伤害衰减、换弹窗口与弹药成本的权衡，把单把武器选取率压至 <= 65%",
+            ],
             "card-rpg": [
                 "压缩全能万金油强卡，用费用/手牌上限制造每回合「至少两张都想打但只能打一张」的取舍",
                 "按敌方意图差异化弱点（高甲/高频/召唤），让不同出牌顺序产生显著收益差",
+            ],
+            "tower-defense": [
+                "建立清晰克制矩阵（单体破甲 vs 群伤溅射 vs 对空防空 vs 减速控制），消除全能万金油唯一最优塔",
+                "引入「即时造塔稳守 vs 留钱吃利息贪后期」的经济风险回报三角，并给不同出怪口制造布防取舍",
             ],
             "management": [
                 "为投资路线设定差异化回本周期与维护风险（短平快低上限 vs 长周期高风险高爆发）",
                 "收紧关键瓶颈资源（人力/地块/电力），杜绝「全都要」消除假选择",
             ],
+            "survival-crafting": [
+                "用背包负重/时间窗口制造「继续深入高危区贪稀缺资源 vs 见好就收安全带回基地」的经典冒险权衡",
+                "让基地选址与建造资源存在互斥取舍（防御易守 vs 资源富集 vs 交通便利），消除唯一最优开局",
+            ],
             "puzzle": [
                 "移除可暴力穷举或固定套路通解的冗余操作，给每步有限资源/步数制造权衡",
                 "确保核心解具备清晰逻辑推演锚点，避免猜测式假决策",
+            ],
+            "narrative": [
+                "消除「无论选哪个都回到同一句台词」的假分支串珠：每个关键抉择须带来可辨识的关系/信息/资源后果",
+                "用价值观两难或资源有限（时间/信任/秘密）替代「明显好人 vs 明显坏人」的无脑支配选项",
+            ],
+            "pvp-party": [
+                "建立「快攻压制 → 运营发育 → 稳守反打」或角色/装备循环克制三角，削弱版本唯一解（选取率 <= 65%）",
+                "在局内设置高价值中立目标或风险道具，迫使双方围绕争夺与反蹲持续做动态博弈",
             ],
         },
         "numeric_band": "单一策略占比 <= 65%（红线 <= 80%）；香农归一化熵 >= 0.70；决策节奏 10-20s/次",
@@ -359,17 +459,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "清理空等刷怪间隔（dead_wait 压到 <10%），允许提前触发下一波或填充可选微操作",
                 "小步微调陡坡波次参数（每次 10-15%），使中档首通率落在 5-30%、高手 45-85%",
             ],
+            "platformer": [
+                "将连续高难度跳跃段控制在 60-90 秒内，段尾必设安全平台/存档点与风景收集喘息谷（占比 15-28%）",
+                "压缩死亡后重生跑图时间至 <= 2 秒，禁止把重复跑空路当作难度惩罚",
+            ],
+            "shooter": [
+                "按「接敌侦察 → 高强度交火峰 → 战后搜刮/换弹/转移喘息谷（15-25%）」编排关卡与波次",
+                "用动态刷怪导演或目标推进压缩空旷跑图空等（dead_wait < 10%），保持 TTK 与掩体节奏张弛有度",
+            ],
             "card-rpg": [
                 "在精英/Boss 节点前稳定配置 1 个休整/强化喘息节点，避免连续高压连战致死",
                 "加快结算动画与跳过冗余过场，将无效等待压至 <10%",
+            ],
+            "tower-defense": [
+                "将波间布防/卖塔/升科技喘息窗维持在 18-32%，同时提供「提前开波」与倍速键压缩垃圾等待",
+                "每 3-4 波常规压力波后安排 1 波精英/特性高峰波，避免后期沦为无聊站桩看戏",
             ],
             "management": [
                 "用可选微操作、事件预览或倍速调节填平等待产出空档（dead_wait <10%）",
                 "在中后期引入周期性外部压力峰（审查/旺季/灾害），打破中盘无挑战平缓期",
             ],
+            "survival-crafting": [
+                "校准「白天远征/采集探索（加压）↔ 基地修建/烹饪整备（20-35% 喘息谷）↔ 周期夜袭/灾变（高峰）」锯齿节拍",
+                "用快速旅行/传送点与批量制造压缩中后期纯跑图和读条等待（dead_wait < 10%）",
+            ],
             "puzzle": [
                 "重排关卡曲线：每 3-4 个烧脑难关后穿插 1 个爽快低摩擦「喘息演示关」",
                 "平滑难度跃迁，保证首关通过率 >=85% 且后续不出现断崖跳级",
+            ],
+            "narrative": [
+                "按「钩子事件 → 悬念升温 → 情感高潮 → 20-35% 舒缓日常/角色消化谷」编排章节张力曲线",
+                "支持快进已读、打字机加速与回看对话日志，杜绝不可跳过的拖沓演出造成垃圾等待",
+            ],
+            "pvp-party": [
+                "设计清晰的局内阶段加速（开局争夺 → 中期资源高潮 → 终局缩圈/加时赛），将回合间等待压至 12-25%",
+                "用小回合快结算与平滑匹配梯度确保新手有高光时刻、高手凭操作与配合拉开稳定胜率差",
             ],
         },
         "numeric_band": "喘息谷占比 15-25%；连续高压 <= 120s；空等 < 10%；单次调参步长 10-15%",
@@ -422,17 +546,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "前 5 分钟每 45-60 秒引入一个新威胁变奏或地形环境变量，消除 >=60s 纯重复段",
                 "降低后期小怪无意义血量膨胀，改为提升弹幕模式复杂度与协同配合",
             ],
+            "platformer": [
+                "每个区域只引入 1 个新地形/移动机制，并在后半段强制与旧移动动词发生组合变奏（如风场+冲刺/弹簧+抓墙）",
+                "用机关节奏和空间排布替代纯堆刺与纯拉长血条的重复房间",
+            ],
+            "shooter": [
+                "用敌兵战术分工（盾兵压进 + 侧翼包抄 + 狙击封线）与可破坏掩体/高低差组合新战局，而非后期单纯变血牛",
+                "每场遭遇战至少改变 1 个空间或视野变量（垂直落差/光照/狭窄通道），防套路固化",
+            ],
             "card-rpg": [
                 "每章设计 >=3 种逼迫不同打法的敌方意图模型（爆发/反伤/污染牌库），打破固定出牌顺序",
                 "在路线事件中加入改变局内规则的非战斗变奏节点",
+            ],
+            "tower-defense": [
+                "用护甲/飞行/分身/免疫控制/绕路拆塔等行为正交敌型做组合波次，取代后期纯 HP 倍增海绵波",
+                "引入分岔路线开关、地形高台变化或随机词条波，迫使玩家中途调整阵型",
             ],
             "management": [
                 "每阶段切换一次核心瓶颈或市场需求规则，防止中期套路固定后机械挂机",
                 "引入可叠加的季节/政策修正器，迫使玩家重构布局",
             ],
+            "survival-crafting": [
+                "为每个新生态群落配专属环境约束（严寒/毒雾/黑暗）与独特资源循环，而非仅把怪物数值翻倍",
+                "让中期新蓝图解锁全新探索方式（滑翔/载具/传送门），刷新旧区域交互价值",
+            ],
             "puzzle": [
                 "每个章节引入 1 个新交互元件，并在后半段强制与旧元件发生化学反应",
                 "剔除仅靠扩大棋盘尺寸重复同一解法的注水关卡",
+            ],
+            "narrative": [
+                "随章节推进改变叙事视角、信息不对称度或推理交互方式，避免全篇单一线性点对话疲劳",
+                "在关键转折引入反转信息重构前期线索含义，持续刷新玩家心智模型",
+            ],
+            "pvp-party": [
+                "用轮换地图机制、动态缩圈/事件词条与差异化英雄池制造对局变奏，防止每局开局套路完全一致",
+                "定期引入可互动场地元素（加速带/高地视野/随机道具箱）打破僵持局与固定背板",
             ],
         },
         "numeric_band": "前 5 分钟新变奏间隔 <= 60s；纯重复段 < 60s；核心行为模型 >= 3 类",
@@ -485,17 +633,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "每个核心遗物绑定 2 个协同标签（如 擦弹+雷电 / 冲刺+引爆），确保构筑图谱连通度 >=70%",
                 "保证至少 2-3 套差异化流派均可稳定通关，给冷门流派一个鲜明高光时刻",
             ],
+            "platformer": [
+                "用质变能力解锁（二段跳/抓钩/空中冲刺/下劈弹跳）重塑旧地图可达性，替代单纯加血加攻护符",
+                "徽章/装备槽位围绕机动与战斗交互做跨轴联动（如冲刺残影+弹反回能），Keystone 占比 >= 35%",
+            ],
+            "shooter": [
+                "枪械配件与技能专精须改变开火形态或战术定位（爆裂弹/热成像/穿墙/机动滑铲），压低纯 +5% 伤害填充",
+                "围绕「武器特性 × 战术技能 × 团队/装备协同」建立至少 3 套差异化配装流派",
+            ],
             "card-rpg": [
                 "围绕 3 条清晰构筑轴设计质变核心牌（Keystone 占比 >=40%），奖励池按当前卡组适度倾斜",
                 "删除无协同价值的白板数值牌，增加「改变出牌规则/费用循环」的引擎牌",
+            ],
+            "tower-defense": [
+                "高级塔升级改为互斥质变分支（如单体狙击破甲 vs 链式感电控场，Keystone >= 35%）而非单纯 +15% 攻速",
+                "加入跨塔羁绊/光环/地形协同（减速塔+溅射塔、破甲塔+连射塔），构筑图谱连通度 >= 70%",
             ],
             "management": [
                 "科技树分支提供互斥专精路线（改变生产拓扑而非统一 +10% 效率）",
                 "增加跨设施相邻加成或产业链联动，使布局本身成为构筑表达",
             ],
+            "survival-crafting": [
+                "高阶装备与设施提供质变能力（自动化采集/电力物流/特殊地形通行），把纯数值换皮武器压至 <= 40%",
+                "让营地建筑布局、食物配方与装备套装产生跨系统联动增益",
+            ],
             "puzzle": [
                 "若含能力/道具选择，确保每项能力打开全新解谜维度而非缩短冷却",
                 "提供多解激励或挑战变体，鼓励玩家探索不同通关策略",
+            ],
+            "narrative": [
+                "若为混合叙事 RPG，请将构筑/养成词条直接挂钩剧情检定与对话解锁（非混合纯视觉小说可标 F7 为 N/A）",
+                "用差异化性格特质/线索组合触发专属桥段，避免纯刷好感度数值面板",
+            ],
+            "pvp-party": [
+                "为角色/英雄/技能组合提供改变团队打法的质变分支（开团/拉扯/反制/阵地），Keystone >= 35%",
+                "确保不同角色配合可涌现 1+1>2 的连携高光，同时封顶极端连招防止零交互秒杀",
             ],
         },
         "numeric_band": "Keystone 质变占比 >= 35%（卡牌 >= 40%）；纯数值填充 <= 40%；协同连通度 >= 70%",
@@ -548,17 +720,41 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
                 "加低存量保底负反馈（如低血/低能加速回复或保底补给），将经济死锁率压至 <5%",
                 "结算页展示「本局 vs 最佳 / 距下一横向解锁进度 / 死因复盘」与 1 秒重开按钮",
             ],
+            "platformer": [
+                "用速通计时分段、隐藏收集率（Near-Miss 差 1 枚）、B 面挑战关与新能力路线驱动重玩，替代纯刷金币",
+                "若含局内货币/生命经济，设置安全回收与上限阻尼，防止中期货币溢出无处可花",
+            ],
+            "shooter": [
+                "校准弹药/护甲/局内经济源漏：低弹药/低血给战术保底补给防死锁，高连杀配高维护/悬赏漏防滚雪球",
+                "局外推进优先横向解锁新武器原型、地图战术玩法与赛季挑战，避免数值碾压破坏平衡",
+            ],
             "card-rpg": [
                 "设置商店删牌/升级递增费用漏与后期事件消耗，杜绝金币溢出失控",
                 "局外解锁优先投放新卡池/新遗物/进阶难度（横向扩张），减少纯数值永久加血（纵向膨胀）",
+            ],
+            "tower-defense": [
+                "给利息上限封顶并配置合理卖塔折损（如 70–80% 返还）与高阶升级递增漏，将通胀压至 <= 4.0x 且杜绝套利环",
+                "用无尽模式、多路线挑战词条与横向塔型解锁提供清晰长线重玩动力",
             ],
             "management": [
                 "引入随规模递增的维护/拥堵/税收负反馈边，并用 economy-sim 验证 30 周期稳态与零套利环",
                 "设定阶段性大工程目标与沙盒/挑战双驱动，提供清晰长线追求",
             ],
+            "survival-crafting": [
+                "平衡资源再生速率、设施耐久维护漏与高阶消耗转换器，防止后期仓库无限溢出或开局饥饿死锁",
+                "用跨群落科技阶梯、宏大建造里程碑与蓝图图鉴驱动中长线探索留存",
+            ],
             "puzzle": [
                 "结算页展示步数星级差距（Near-Miss）与下一关预告，提供无痛重开与每日种子挑战",
                 "用隐藏机制/进阶变体关替代数值体力锁，保持纯粹长线回流动力",
+            ],
+            "narrative": [
+                "提供章节流程图、分支解锁进度与二周目隐藏视角/真结局钩子驱动复玩（纯线性无经济叙事可标 F8 为 N/A）",
+                "若含日程/好感/资金管理，须验证无关键路线经济死锁并给清晰 Near-Miss 结局提示",
+            ],
+            "pvp-party": [
+                "建立反滚雪球负反馈（领先方悬赏赏金、落后方追赶经验/道具倾斜），将单局经济通胀压至 <= 4.0x 保留翻盘悬念",
+                "结算页突出高光数据、团队贡献与差一点翻盘的 Near-Miss 反馈，配合横向外观/段位/模式解锁促成再来一局",
             ],
         },
         "numeric_band": "经济死锁率 <= 5%（红线 <= 15%）；终局通胀比 <= 5.0x（经营 <= 4.0x）；套利环 = 0；主动重开 >= 2/3",
@@ -747,15 +943,25 @@ def diagnose_syndromes(
         else {}
     )
 
+    def _is_na(ent: Any) -> bool:
+        if not isinstance(ent, Mapping):
+            return False
+        if bool(ent.get("not_applicable", False)):
+            return True
+        if str(ent.get("status") or "").strip().lower() == "not_applicable":
+            return True
+        ev = str(ent.get("evidence_level") or ent.get("evidence") or "").strip().upper()
+        return ev in ("N/A", "NA", "NOT_APPLICABLE")
+
     def _d(dim: str) -> Optional[float]:
         ent = pt_dims.get(dim)
-        if not isinstance(ent, Mapping):
+        if not isinstance(ent, Mapping) or _is_na(ent):
             return None
         return as_float(ent.get("effective_score", ent.get("score")))
 
     def _f(dim: str) -> Optional[float]:
         ent = ds_dims.get(dim)
-        if not isinstance(ent, Mapping):
+        if not isinstance(ent, Mapping) or _is_na(ent):
             return None
         return as_float(ent.get("effective_score", ent.get("score")))
 
@@ -968,6 +1174,8 @@ def build_prescriptions(
         or "action"
     )
     g = normalize_genre(inferred_genre)
+    genre_spec = (r.get("genres") or {}).get(g, {})
+    hook_max_s = float(as_float(genre_spec.get("hook_max_s")) or 15.0)
 
     synthesized_design_score: Optional[Dict[str, Any]] = None
     effective_design_score = design_score
@@ -982,6 +1190,47 @@ def build_prescriptions(
         )
         synthesized_design_score = score_design(ev_auto, genre=g, rules=r)
         effective_design_score = synthesized_design_score
+
+    # Collect not_applicable dimensions from design_score & playtest_scores so prescriptions never fire on N/A dims
+    def _entry_is_na(ent: Any) -> bool:
+        if not isinstance(ent, Mapping):
+            return False
+        if bool(ent.get("not_applicable", False)):
+            return True
+        if str(ent.get("status") or "").strip().lower() == "not_applicable":
+            return True
+        ev = str(ent.get("evidence_level") or ent.get("evidence") or "").strip().upper()
+        return ev in ("N/A", "NA", "NOT_APPLICABLE")
+
+    na_design_dims: set[str] = set()
+    na_playtest_dims: set[str] = set()
+    if isinstance(effective_design_score, Mapping):
+        ds_w = effective_design_score.get("weighted") if isinstance(effective_design_score.get("weighted"), Mapping) else {}
+        for x in (ds_w.get("not_applicable_dims") or []):
+            tok = str(x or "").strip().upper()
+            if tok in ALL_DIMS:
+                na_design_dims.add(tok)
+        ds_d = effective_design_score.get("dimensions") if isinstance(effective_design_score.get("dimensions"), Mapping) else {}
+        for fd in ALL_DIMS:
+            if _entry_is_na(ds_d.get(fd)):
+                na_design_dims.add(fd)
+    if isinstance(playtest_scores, Mapping):
+        for x in (playtest_scores.get("not_applicable") or []):
+            tok = str(x or "").strip().upper()
+            if tok:
+                na_playtest_dims.add(tok)
+        pt_w = playtest_scores.get("weighted") if isinstance(playtest_scores.get("weighted"), Mapping) else {}
+        for x in (pt_w.get("not_applicable_dims") or []):
+            tok = str(x or "").strip().upper()
+            if tok:
+                na_playtest_dims.add(tok)
+        pt_d_map = playtest_scores.get("dimensions") if isinstance(playtest_scores.get("dimensions"), Mapping) else {}
+        for pd, ent in pt_d_map.items():
+            if _entry_is_na(ent):
+                na_playtest_dims.add(str(pd).strip().upper())
+        for pd in na_playtest_dims:
+            for fd in PLAYTEST_TO_DESIGN.get(pd, ()):
+                na_design_dims.add(fd)
 
     intent_anchor = _extract_intent_anchor(playtest_brief=playtest_brief, design_brief=design_brief)
     syndromes = diagnose_syndromes(
@@ -1021,6 +1270,8 @@ def build_prescriptions(
         priority: str,
         redline: Optional[str] = None,
     ) -> None:
+        if f_dim in na_design_dims:
+            return
         bucket = weak_design.setdefault(
             f_dim,
             {
@@ -1093,6 +1344,8 @@ def build_prescriptions(
     )
     for pdim, entry in pt_dims.items():
         if not isinstance(entry, Mapping):
+            continue
+        if str(pdim).strip().upper() in na_playtest_dims or _entry_is_na(entry):
             continue
         sc = as_float(entry.get("effective_score", entry.get("score")))
         ev_lv = str(entry.get("evidence_level") or "E2").upper()
@@ -1302,14 +1555,14 @@ def build_prescriptions(
 
     # 3. Enrich from playtest_metrics summary
     first_s = as_float(metrics_summary.get("first_success_p50_s"))
-    if first_s is not None and first_s > 15.0:
+    if first_s is not None and first_s > hook_max_s:
         _register_design_issue(
             "F1",
             source_dim="D1",
             score_val=None,
-            evidence_txt=f"遥测首正反馈 P50 = {first_s}s（> 15s）",
+            evidence_txt=f"遥测首正反馈 P50 = {first_s}s（> {hook_max_s:g}s）",
             evidence_status="confirmed",
-            priority="P0" if first_s > 30.0 else "P1",
+            priority="P0" if first_s > max(30.0, hook_max_s * 1.5) else "P1",
             redline="DR-06",
         )
     unfair = as_float(metrics_summary.get("unfair_death_ratio"))
@@ -1440,6 +1693,7 @@ def build_prescriptions(
         "subcommand": "prescribe",
         "genre": g,
         "quality_bar": quality_bar,
+        "not_applicable_dims": sorted(na_design_dims, key=lambda d: ALL_DIMS.index(d)),
         "intent_anchor": intent_anchor,
         "syndromes": syndromes,
         "prescription_count": len(prescriptions),

@@ -8,6 +8,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 from .schema import (
     AI_CAP,
     ALL_DIMS,
+    CORE_DESIGN_DIMS,
     DESIGN_WEIGHTS,
     EVIDENCE_CAPS,
     SCORING_VERSION,
@@ -19,6 +20,19 @@ from .schema import (
 )
 
 _CLOSED_STATUSES = {"closed", "resolved", "fixed", "closed_verified", "wontfix", "rejected", "duplicate"}
+_NA_TOKENS = {"N/A", "NA", "NOT_APPLICABLE"}
+
+
+def _is_na_token(val: Any) -> bool:
+    return str(val or "").strip().upper() in _NA_TOKENS
+
+
+def _is_entry_na(entry: Mapping[str, Any]) -> bool:
+    if bool(entry.get("not_applicable", False)):
+        return True
+    if str(entry.get("status") or "").strip().lower() == "not_applicable":
+        return True
+    return _is_na_token(entry.get("evidence")) or _is_na_token(entry.get("evidence_level"))
 
 
 def _norm_entropy(counts: Iterable[float]) -> Optional[float]:
@@ -82,10 +96,27 @@ def synthesize_evidence_from_playtest(
         or "action"
     )
     g = normalize_genre(inferred_genre)
+    genre_spec = (r.get("genres") or {}).get(g, {})
+    hook_max_s = float(as_float(genre_spec.get("hook_max_s")) or 15.0)
+    default_na = {str(x).strip().upper() for x in (genre_spec.get("default_not_applicable") or []) if str(x).strip()}
 
     pt_dims = pt_s.get("dimensions") if isinstance(pt_s.get("dimensions"), Mapping) else {}
     summary = pt_m.get("summary") if isinstance(pt_m.get("summary"), Mapping) else {}
     personas = pt_m.get("personas") if isinstance(pt_m.get("personas"), Mapping) else {}
+
+    pt_na_dims: set[str] = set()
+    for raw_na in (pt_s.get("not_applicable") or []):
+        tok = str(raw_na or "").strip().upper()
+        if tok:
+            pt_na_dims.add(tok)
+    pt_weighted = pt_s.get("weighted") if isinstance(pt_s.get("weighted"), Mapping) else {}
+    for raw_na in (pt_weighted.get("not_applicable_dims") or []):
+        tok = str(raw_na or "").strip().upper()
+        if tok:
+            pt_na_dims.add(tok)
+    for k_dim, ent in pt_dims.items():
+        if isinstance(ent, Mapping) and _is_entry_na(ent):
+            pt_na_dims.add(str(k_dim).strip().upper())
 
     def _get_metric(key: str) -> Any:
         if key in summary and summary[key] is not None:
@@ -93,6 +124,8 @@ def synthesize_evidence_from_playtest(
         return pt_m.get(key)
 
     def _pt(dim: str) -> Tuple[Optional[float], Optional[str], str]:
+        if dim.upper() in pt_na_dims:
+            return None, None, ""
         ent = pt_dims.get(dim)
         if not isinstance(ent, Mapping):
             return None, None, ""
@@ -157,11 +190,11 @@ def synthesize_evidence_from_playtest(
     upper_wr = _extract_persona_wr(personas, "skilled", "serious")
 
     redlines_detected: List[Dict[str, Any]] = []
-    if first_s is not None and first_s > 15.0:
+    if first_s is not None and first_s > hook_max_s:
         redlines_detected.append(
             make_redline(
                 "DR-06",
-                f"由试玩遥测自动挂接：首正反馈耗时 first_success_p50_s={first_s}s > 15s。",
+                f"由试玩遥测自动挂接：首正反馈耗时 first_success_p50_s={first_s}s > {hook_max_s:g}s。",
                 r,
             )
         )
@@ -355,36 +388,57 @@ def synthesize_evidence_from_playtest(
     _emit("F6", f6_sc, [d7_lv], f6_refs, f6_notes, has_metrics=(enemy_types is not None))
 
     # F7: D8 + build_normalized_entropy
+    na_out: List[str] = []
     f7_refs: List[str] = []
     f7_notes: List[str] = []
     f7_sc: Optional[float] = d8
-    if d8 is not None:
-        f7_refs.append("playtest:D8")
-        f7_notes.append(f"由试玩 D8={d8} 自动映射构筑协同")
-    if build_entropy is not None:
-        f7_refs.append("metrics:build_normalized_entropy")
-        f7_notes.append(f"构筑归一化熵 H_norm={build_entropy:.2f}")
-        metric_f7 = 2.2 if build_entropy < 0.4 else (3.2 if build_entropy < 0.7 else 4.2)
-        if f7_sc is None:
-            f7_sc = metric_f7
-        elif build_entropy < 0.5:
-            f7_sc = min(f7_sc, 3.2)
-    _emit("F7", f7_sc, [d8_lv], f7_refs, f7_notes, has_metrics=(build_entropy is not None))
+    if "D8" in pt_na_dims or ("F7" in default_na and d8 is None and build_entropy is None):
+        na_out.append("F7")
+        dims_out["F7"] = {
+            "score": None,
+            "evidence": "N/A",
+            "not_applicable": True,
+            "reference": "playtest:D8",
+            "note": f"品类 `{g}` 或试玩产物标记 D8/F7 不适用（not_applicable，权重将自动重归一）。",
+        }
+    else:
+        if d8 is not None:
+            f7_refs.append("playtest:D8")
+            f7_notes.append(f"由试玩 D8={d8} 自动映射构筑协同")
+        if build_entropy is not None:
+            f7_refs.append("metrics:build_normalized_entropy")
+            f7_notes.append(f"构筑归一化熵 H_norm={build_entropy:.2f}")
+            metric_f7 = 2.2 if build_entropy < 0.4 else (3.2 if build_entropy < 0.7 else 4.2)
+            if f7_sc is None:
+                f7_sc = metric_f7
+            elif build_entropy < 0.5:
+                f7_sc = min(f7_sc, 3.2)
+        _emit("F7", f7_sc, [d8_lv], f7_refs, f7_notes, has_metrics=(build_entropy is not None))
 
     # F8: D9 + D10
-    f8_vals = [x for x in (d9, d10) if x is not None]
-    f8_refs: List[str] = []
-    f8_notes: List[str] = []
-    if d9 is not None:
-        f8_refs.append("playtest:D9")
-    if d10 is not None:
-        f8_refs.append("playtest:D10")
-    f8_sc: Optional[float] = (sum(f8_vals) / len(f8_vals)) if f8_vals else None
-    if f8_vals:
-        f8_notes.append(
-            "由试玩 " + "+".join(f"{k}={v}" for k, v in (("D9", d9), ("D10", d10)) if v is not None) + " 自动合成长线经济/动机"
-        )
-    _emit("F8", f8_sc, [d9_lv, d10_lv], f8_refs, f8_notes, has_metrics=False)
+    if "D10" in pt_na_dims or ("F8" in default_na and d10 is None):
+        na_out.append("F8")
+        dims_out["F8"] = {
+            "score": None,
+            "evidence": "N/A",
+            "not_applicable": True,
+            "reference": "playtest:D10",
+            "note": f"品类 `{g}` 或试玩产物标记 D10/F8 不适用（not_applicable，权重将自动重归一）。",
+        }
+    else:
+        f8_vals = [x for x in (d9, d10) if x is not None]
+        f8_refs: List[str] = []
+        f8_notes: List[str] = []
+        if d9 is not None:
+            f8_refs.append("playtest:D9")
+        if d10 is not None:
+            f8_refs.append("playtest:D10")
+        f8_sc: Optional[float] = (sum(f8_vals) / len(f8_vals)) if f8_vals else None
+        if f8_vals:
+            f8_notes.append(
+                "由试玩 " + "+".join(f"{k}={v}" for k, v in (("D9", d9), ("D10", d10)) if v is not None) + " 自动合成长线经济/动机"
+            )
+        _emit("F8", f8_sc, [d9_lv, d10_lv], f8_refs, f8_notes, has_metrics=False)
 
     title = str(pt_b.get("game") or pt_s.get("title") or "Playtest-Synthesized Design Evidence").strip()
     return {
@@ -393,6 +447,7 @@ def synthesize_evidence_from_playtest(
         "calibrated": False,
         "human_playtesters": 0,
         "synthesized_from_playtest": True,
+        "not_applicable": na_out,
         "dimensions": dims_out,
         "redlines_detected": redlines_detected,
     }
@@ -439,15 +494,40 @@ def score_design(
     ai_cap = float(as_float(r.get("ai_cap")) or AI_CAP)
     ev_caps_raw = r.get("evidence_caps") if isinstance(r.get("evidence_caps"), Mapping) else EVIDENCE_CAPS
     dims_meta = r.get("dimensions") if isinstance(r.get("dimensions"), Mapping) else {}
+    core_dims = {str(x).strip().upper() for x in (r.get("core_design_dims") or CORE_DESIGN_DIMS)}
+    genre_spec = (r.get("genres") or {}).get(g, {})
 
     calibrated = bool(evidence.get("calibrated", False))
     human_testers = int(as_float(evidence.get("human_playtesters")) or 0)
     dims_in = evidence.get("dimensions") if isinstance(evidence.get("dimensions"), Mapping) else {}
 
+    explicit_na: set[str] = set()
+    for src_list in (evidence.get("not_applicable"), cfg.get("not_applicable")):
+        if isinstance(src_list, (list, tuple, set)):
+            for item in src_list:
+                tok = str(item or "").strip().upper()
+                if tok in ALL_DIMS:
+                    explicit_na.add(tok)
+    for dim in ALL_DIMS:
+        ent = dims_in.get(dim)
+        if isinstance(ent, Mapping) and _is_entry_na(ent):
+            explicit_na.add(dim)
+
+    default_na: set[str] = set()
+    for src_list in (genre_spec.get("default_not_applicable"), cfg.get("default_not_applicable")):
+        if isinstance(src_list, (list, tuple, set)):
+            for item in src_list:
+                tok = str(item or "").strip().upper()
+                if tok in ALL_DIMS:
+                    default_na.add(tok)
+
     dim_results: Dict[str, Dict[str, Any]] = {}
     tested_weight = 0
+    na_weight = 0
     weighted_sum = 0.0
     untested_dims: List[str] = []
+    not_applicable_dims: List[str] = []
+    rejected_not_applicable: List[str] = []
     any_ai_capped = False
 
     for dim in ALL_DIMS:
@@ -455,13 +535,45 @@ def score_design(
         weight = int(meta.get("weight", DESIGN_WEIGHTS[dim]))
         entry = dims_in.get(dim) if isinstance(dims_in.get(dim), Mapping) else {}
 
-        ev_level = str(entry.get("evidence") or entry.get("evidence_level") or "E0").strip().upper()
-        if ev_level not in ev_caps_raw:
-            ev_level = "E0"
+        raw_ev_str = str(entry.get("evidence") or entry.get("evidence_level") or "E0").strip().upper()
+        ev_level = raw_ev_str if raw_ev_str in ev_caps_raw else "E0"
         ev_cap = ev_caps_raw[ev_level]
-
         raw_score = as_float(entry.get("score", entry.get("raw_score")))
+        has_valid_explicit_score = (
+            raw_score is not None
+            and ev_level != "E0"
+            and ev_cap is not None
+            and not _is_entry_na(entry)
+        )
+
+        requested_na = (dim in explicit_na) or ((dim in default_na) and not has_valid_explicit_score)
         cap_reasons: List[str] = []
+
+        if requested_na and dim in core_dims:
+            rejected_not_applicable.append(dim)
+            cap_reasons.append("核心维不可排除（not_applicable 已拒绝，保持正常计分/未测判定）")
+            is_na = False
+        elif requested_na:
+            is_na = True
+        else:
+            is_na = False
+
+        if is_na:
+            not_applicable_dims.append(dim)
+            na_weight += weight
+            dim_results[dim] = {
+                "name": str(meta.get("name") or dim),
+                "weight": weight,
+                "playtest_dims": list(meta.get("playtest_dims") or []),
+                "not_applicable": True,
+                "raw_score": None,
+                "evidence_level": "N/A",
+                "effective_score": None,
+                "cap_reasons": ["该品类/配置标记此维不适用（not_applicable，权重已自动重归一）"],
+                "note": str(entry.get("note") or "").strip(),
+                "reference": str(entry.get("reference") or "").strip(),
+            }
+            continue
 
         if ev_level == "E0" or ev_cap is None or raw_score is None:
             effective: Optional[float] = None
@@ -485,6 +597,7 @@ def score_design(
             "name": str(meta.get("name") or dim),
             "weight": weight,
             "playtest_dims": list(meta.get("playtest_dims") or []),
+            "not_applicable": False,
             "raw_score": round_half_up(raw_score, 2) if raw_score is not None else None,
             "evidence_level": ev_level,
             "effective_score": effective,
@@ -506,9 +619,10 @@ def score_design(
     redlines = _dedup_redlines(collected_redlines)
     blocking = [x for x in redlines if x.get("blocking")]
 
-    complete = len(untested_dims) == 0 and tested_weight == 100
+    applicable_weight = 100 - na_weight
+    complete = len(untested_dims) == 0 and applicable_weight > 0 and tested_weight == applicable_weight
     partial_renorm = round_half_up(weighted_sum / tested_weight, 2) if tested_weight > 0 else None
-    total_score = partial_renorm if complete else None
+    total_score = round_half_up(weighted_sum / applicable_weight, 2) if complete else None
 
     if blocking:
         status = "fail"
@@ -534,9 +648,12 @@ def score_design(
             "complete": complete,
             "total": total_score,
             "partial_renormalized": partial_renorm,
+            "applicable_weight": applicable_weight,
             "tested_weight": tested_weight,
-            "untested_weight": 100 - tested_weight,
+            "untested_weight": applicable_weight - tested_weight,
             "untested_dims": untested_dims,
+            "not_applicable_dims": not_applicable_dims,
+            "rejected_not_applicable": rejected_not_applicable,
         },
         "redlines": redlines,
         "blocking_redlines": blocking,

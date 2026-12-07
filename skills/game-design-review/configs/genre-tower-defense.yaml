@@ -1,0 +1,32 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-tower-defense",
+  "genre": "tower-defense",
+  "thresholds": {
+    "max_hook_s": 25.0,
+    "relief_ratio_min": 0.18,
+    "relief_ratio_max": 0.32,
+    "max_continuous_high_pressure_s": 150.0,
+    "min_keystone_ratio": 0.35,
+    "min_elegance_ratio": 1.6,
+    "max_inflation_ratio": 4.0
+  },
+  "persona_win_rate_bands": {
+    "novice": [
+      0.1,
+      0.35
+    ],
+    "mid": [
+      0.35,
+      0.65
+    ],
+    "skilled": [
+      0.7,
+      0.95
+    ],
+    "learner": [
+      0.45,
+      0.8
+    ]
+  }
+}

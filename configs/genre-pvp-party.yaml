@@ -1,0 +1,32 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-pvp-party",
+  "genre": "pvp-party",
+  "thresholds": {
+    "max_hook_s": 15.0,
+    "relief_ratio_min": 0.12,
+    "relief_ratio_max": 0.25,
+    "max_continuous_high_pressure_s": 120.0,
+    "min_keystone_ratio": 0.35,
+    "min_elegance_ratio": 1.6,
+    "max_inflation_ratio": 4.0
+  },
+  "persona_win_rate_bands": {
+    "novice": [
+      0.15,
+      0.35
+    ],
+    "mid": [
+      0.35,
+      0.58
+    ],
+    "skilled": [
+      0.55,
+      0.8
+    ],
+    "learner": [
+      0.35,
+      0.65
+    ]
+  }
+}

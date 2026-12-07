@@ -171,13 +171,16 @@ def generate_report(
     status = str(ds.get("status") or "untested")
     calibrated = bool(ds.get("calibrated", False))
 
+    applicable_w = weighted.get("applicable_weight", 100)
+    na_dims = weighted.get("not_applicable_dims") or []
+    na_suffix = f"；不适用维：{'、'.join(na_dims)}" if na_dims else ""
     lines: List[str] = [
         f"# 游戏设计评审与改造处方报告：{title}",
         "",
         "## 1. 评审结论与总览",
         "",
         f"- **品类**：`{genre}` | **评分版本**：`{ds.get('scoring_version', 'design-v1.0-fun-first')}` | **总体状态**：**{status}**",
-        f"- **加权总分**：{_fmt(total_s)}（已测重归一参考分：{_fmt(partial_s)}；已测权重：{weighted.get('tested_weight', 0)}/100）",
+        f"- **加权总分**：{_fmt(total_s)}（已测重归一参考分：{_fmt(partial_s)}；已测权重：{weighted.get('tested_weight', 0)}/{applicable_w}{na_suffix}）",
         f"- **真人校准状态**：{'已校准（解锁 5.0 满分）' if calibrated else '未校准（AI/工具评定硬封顶 4.5）'}",
         f"- **阻断红线数**：{len(ds.get('blocking_redlines') or [])} | **改造处方数**：{len(pr.get('prescriptions') or [])}",
         "",
@@ -194,8 +197,11 @@ def generate_report(
         note = str(e.get("note") or "")
         remark = "；".join(x for x in (note, caps) if x) or "-"
         pt_dims = "/".join(e.get("playtest_dims") or []) or "-"
+        is_na = bool(e.get("not_applicable", False))
+        raw_disp = "N/A" if is_na else _fmt(e.get("raw_score"))
+        eff_disp = "N/A" if is_na else _fmt(e.get("effective_score"))
         lines.append(
-            f"| {fd} | {e.get('name', fd)} | {e.get('weight', '-')}% | {pt_dims} | {e.get('evidence_level', 'E0')} | {_fmt(e.get('raw_score'))} | {_fmt(e.get('effective_score'))} | {remark} |"
+            f"| {fd} | {e.get('name', fd)} | {e.get('weight', '-')}% | {pt_dims} | {e.get('evidence_level', 'E0')} | {raw_disp} | {eff_disp} | {remark} |"
         )
 
     lines.extend(["", "## 3. 设计红线清单（DR-01..DR-06）", ""])

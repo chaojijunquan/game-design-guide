@@ -1,0 +1,36 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-narrative",
+  "genre": "narrative",
+  "thresholds": {
+    "max_hook_s": 30.0,
+    "relief_ratio_min": 0.2,
+    "relief_ratio_max": 0.35,
+    "max_continuous_high_pressure_s": 180.0,
+    "min_keystone_ratio": 0.25,
+    "min_elegance_ratio": 1.4,
+    "max_inflation_ratio": 4.0
+  },
+  "persona_win_rate_bands": {
+    "novice": [
+      0.55,
+      0.9
+    ],
+    "mid": [
+      0.75,
+      0.96
+    ],
+    "skilled": [
+      0.85,
+      1.0
+    ],
+    "learner": [
+      0.7,
+      0.95
+    ]
+  },
+  "default_not_applicable": [
+    "F7",
+    "F8"
+  ]
+}

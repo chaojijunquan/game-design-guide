@@ -12,9 +12,9 @@ description: >-
 
 ## 步骤
 
-1. 读 `references/flow-and-interest-curves.md`：核对开场首反馈 `≤ 15s`（卡牌/经营 `≤ 30s`）、喘息谷占比 `15%–25%`、连续高压 `≤ 120s`、空等 `< 15%`、四画像胜率梯度与横向元成长占比 `≥ 70%`。
+1. 读 `references/flow-and-interest-curves.md`：按 10 大主干品类核对开场首反馈（`15–30s`）、喘息谷占比（`12%–35%`）、连续高压上限（`90–180s`）、空等 `< 15%`、四画像胜率梯度与横向元成长占比 `≥ 70%`。
 2. 读 `references/machinations-economy.md`：用 Pool / Source / Drain / Converter / Feedback Edge 建模资源流，用局部正反馈 + 宏观负反馈阻尼防死锁与恶性通胀。
-3. 选定 `configs/genre-*.yaml`，填写 `templates/pacing-timeline.example.json` 与 `templates/economy-graph.example.json`。
+3. 选定 10 大品类配置 `configs/genre-*.yaml`（兼容 60+ 子类型别名），填写 `templates/pacing-timeline.example.json` 与 `templates/economy-graph.example.json`。
 4. 在本技能目录运行仿真与曲线审计：
    - `python -B scripts/design_eval_cli.py pacing-curve templates/pacing-timeline.example.json --config configs/genre-action.yaml --svg out/pacing.svg`
    - `python -B scripts/design_eval_cli.py economy-sim templates/economy-graph.example.json --turns 30 --runs 200 --seed 42 --config configs/genre-action.yaml`

@@ -248,9 +248,82 @@
       "reason": "高压强迫式剧情打断与纯放空解压同为主轴易互相破坏节奏。"
     }
   ],
+  "core_design_dims": [
+    "F1",
+    "F2",
+    "F3",
+    "F5"
+  ],
+  "genre_aliases": {
+    "roguelite": "action",
+    "roguelike": "action",
+    "bullet-heaven": "action",
+    "survivors": "action",
+    "arpg": "action",
+    "hack-and-slash": "action",
+    "beat-em-up": "action",
+    "metroidvania": "platformer",
+    "side-scroller": "platformer",
+    "parkour": "platformer",
+    "precision-platformer": "platformer",
+    "fps": "shooter",
+    "tps": "shooter",
+    "twin-stick": "shooter",
+    "shmup": "shooter",
+    "shoot-em-up": "shooter",
+    "extraction-shooter": "shooter",
+    "card": "card-rpg",
+    "deckbuilder": "card-rpg",
+    "dbg": "card-rpg",
+    "rpg": "card-rpg",
+    "jrpg": "card-rpg",
+    "turn-based": "card-rpg",
+    "turnbased": "card-rpg",
+    "srpg": "card-rpg",
+    "tactics": "card-rpg",
+    "td": "tower-defense",
+    "auto-battler": "tower-defense",
+    "autobattler": "tower-defense",
+    "auto-chess": "tower-defense",
+    "base-defense": "tower-defense",
+    "sim": "management",
+    "simulation": "management",
+    "tycoon": "management",
+    "city-builder": "management",
+    "factory": "management",
+    "colony-sim": "management",
+    "idle": "management",
+    "survival": "survival-crafting",
+    "sandbox": "survival-crafting",
+    "crafting": "survival-crafting",
+    "open-world-survival": "survival-crafting",
+    "logic": "puzzle",
+    "match3": "puzzle",
+    "match-3": "puzzle",
+    "sokoban": "puzzle",
+    "casual": "puzzle",
+    "physics-puzzle": "puzzle",
+    "visual-novel": "narrative",
+    "vn": "narrative",
+    "avg": "narrative",
+    "adventure": "narrative",
+    "interactive-fiction": "narrative",
+    "walking-sim": "narrative",
+    "dating-sim": "narrative",
+    "pvp": "pvp-party",
+    "competitive": "pvp-party",
+    "moba": "pvp-party",
+    "fighting": "pvp-party",
+    "party": "pvp-party",
+    "co-op": "pvp-party",
+    "coop": "pvp-party",
+    "battle-royale": "pvp-party",
+    "sports": "pvp-party",
+    "racing": "pvp-party"
+  },
   "genres": {
     "action": {
-      "zh": "动作 / 弹幕 / 竞技场生存",
+      "zh": "动作 / 弹幕 / 竞技场肉鸽",
       "hook_max_s": 15.0,
       "relief_ratio_band": [
         0.15,
@@ -269,6 +342,7 @@
         "Sensation",
         "Expression"
       ],
+      "default_not_applicable": [],
       "persona_win_rate_bands": {
         "novice": [
           0.0,
@@ -288,8 +362,88 @@
         ]
       }
     },
+    "platformer": {
+      "zh": "平台跳跃 / 银河城箱庭探索",
+      "hook_max_s": 15.0,
+      "relief_ratio_band": [
+        0.15,
+        0.28
+      ],
+      "max_continuous_high_pressure_s": 90.0,
+      "choice_cadence_s": [
+        10,
+        25
+      ],
+      "keystone_ratio_min": 0.35,
+      "elegance_ratio_min": 1.8,
+      "economy_inflation_max": 4.5,
+      "common_mda": [
+        "Challenge",
+        "Discovery",
+        "Sensation"
+      ],
+      "default_not_applicable": [],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.1,
+          0.35
+        ],
+        "mid": [
+          0.35,
+          0.65
+        ],
+        "skilled": [
+          0.75,
+          0.96
+        ],
+        "learner": [
+          0.45,
+          0.8
+        ]
+      }
+    },
+    "shooter": {
+      "zh": "射击 / 战术对抗",
+      "hook_max_s": 15.0,
+      "relief_ratio_band": [
+        0.15,
+        0.25
+      ],
+      "max_continuous_high_pressure_s": 120.0,
+      "choice_cadence_s": [
+        8,
+        18
+      ],
+      "keystone_ratio_min": 0.35,
+      "elegance_ratio_min": 1.5,
+      "economy_inflation_max": 4.5,
+      "common_mda": [
+        "Challenge",
+        "Sensation",
+        "Expression"
+      ],
+      "default_not_applicable": [],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.05,
+          0.2
+        ],
+        "mid": [
+          0.2,
+          0.5
+        ],
+        "skilled": [
+          0.6,
+          0.9
+        ],
+        "learner": [
+          0.35,
+          0.72
+        ]
+      }
+    },
     "card-rpg": {
-      "zh": "卡牌 / 构筑 / 回合制 RPG",
+      "zh": "卡牌构筑 / 回合制 RPG / 策略战棋",
       "hook_max_s": 30.0,
       "relief_ratio_band": [
         0.15,
@@ -308,6 +462,7 @@
         "Expression",
         "Discovery"
       ],
+      "default_not_applicable": [],
       "persona_win_rate_bands": {
         "novice": [
           0.05,
@@ -327,8 +482,48 @@
         ]
       }
     },
+    "tower-defense": {
+      "zh": "塔防 / 自走棋 / 阵地构建",
+      "hook_max_s": 25.0,
+      "relief_ratio_band": [
+        0.18,
+        0.32
+      ],
+      "max_continuous_high_pressure_s": 150.0,
+      "choice_cadence_s": [
+        12,
+        30
+      ],
+      "keystone_ratio_min": 0.35,
+      "elegance_ratio_min": 1.6,
+      "economy_inflation_max": 4.0,
+      "common_mda": [
+        "Challenge",
+        "Expression",
+        "Discovery"
+      ],
+      "default_not_applicable": [],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.1,
+          0.35
+        ],
+        "mid": [
+          0.35,
+          0.65
+        ],
+        "skilled": [
+          0.7,
+          0.95
+        ],
+        "learner": [
+          0.45,
+          0.8
+        ]
+      }
+    },
     "management": {
-      "zh": "模拟经营 / 策略建造 / 塔防经济",
+      "zh": "模拟经营 / 城市建造 / 自动化工厂",
       "hook_max_s": 30.0,
       "relief_ratio_band": [
         0.15,
@@ -347,6 +542,7 @@
         "Challenge",
         "Discovery"
       ],
+      "default_not_applicable": [],
       "persona_win_rate_bands": {
         "novice": [
           0.2,
@@ -366,8 +562,48 @@
         ]
       }
     },
+    "survival-crafting": {
+      "zh": "生存建造 / 沙盒探索",
+      "hook_max_s": 30.0,
+      "relief_ratio_band": [
+        0.2,
+        0.35
+      ],
+      "max_continuous_high_pressure_s": 180.0,
+      "choice_cadence_s": [
+        15,
+        40
+      ],
+      "keystone_ratio_min": 0.3,
+      "elegance_ratio_min": 1.5,
+      "economy_inflation_max": 4.5,
+      "common_mda": [
+        "Discovery",
+        "Expression",
+        "Challenge"
+      ],
+      "default_not_applicable": [],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.15,
+          0.45
+        ],
+        "mid": [
+          0.45,
+          0.75
+        ],
+        "skilled": [
+          0.75,
+          0.95
+        ],
+        "learner": [
+          0.55,
+          0.85
+        ]
+      }
+    },
     "puzzle": {
-      "zh": "益智解谜 / 网格逻辑",
+      "zh": "益智解谜 / 网格逻辑 / 消除物理",
       "hook_max_s": 15.0,
       "relief_ratio_band": [
         0.15,
@@ -386,6 +622,7 @@
         "Challenge",
         "Submission"
       ],
+      "default_not_applicable": [],
       "persona_win_rate_bands": {
         "novice": [
           0.4,
@@ -402,6 +639,89 @@
         "learner": [
           0.75,
           0.95
+        ]
+      }
+    },
+    "narrative": {
+      "zh": "剧情叙事 / 视觉小说 / 冒险互动",
+      "hook_max_s": 30.0,
+      "relief_ratio_band": [
+        0.2,
+        0.35
+      ],
+      "max_continuous_high_pressure_s": 180.0,
+      "choice_cadence_s": [
+        20,
+        60
+      ],
+      "keystone_ratio_min": 0.25,
+      "elegance_ratio_min": 1.4,
+      "economy_inflation_max": 4.0,
+      "common_mda": [
+        "Narrative",
+        "Fantasy",
+        "Discovery"
+      ],
+      "default_not_applicable": [
+        "F7",
+        "F8"
+      ],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.55,
+          0.9
+        ],
+        "mid": [
+          0.75,
+          0.96
+        ],
+        "skilled": [
+          0.85,
+          1.0
+        ],
+        "learner": [
+          0.7,
+          0.95
+        ]
+      }
+    },
+    "pvp-party": {
+      "zh": "多人竞技 / 合作派对 / 非对称对抗",
+      "hook_max_s": 15.0,
+      "relief_ratio_band": [
+        0.12,
+        0.25
+      ],
+      "max_continuous_high_pressure_s": 120.0,
+      "choice_cadence_s": [
+        6,
+        18
+      ],
+      "keystone_ratio_min": 0.35,
+      "elegance_ratio_min": 1.6,
+      "economy_inflation_max": 4.0,
+      "common_mda": [
+        "Fellowship",
+        "Challenge",
+        "Sensation"
+      ],
+      "default_not_applicable": [],
+      "persona_win_rate_bands": {
+        "novice": [
+          0.15,
+          0.35
+        ],
+        "mid": [
+          0.35,
+          0.58
+        ],
+        "skilled": [
+          0.55,
+          0.8
+        ],
+        "learner": [
+          0.35,
+          0.65
         ]
       }
     }

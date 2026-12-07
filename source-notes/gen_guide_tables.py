@@ -6,6 +6,7 @@ Supported markers:
   - <!-- BEGIN:f1-f8-weights --> ... <!-- END:f1-f8-weights -->
   - <!-- BEGIN:design-redlines --> ... <!-- END:design-redlines -->
   - <!-- BEGIN:five-repo-bridge --> ... <!-- END:five-repo-bridge -->
+  - <!-- BEGIN:genre-matrix --> ... <!-- END:genre-matrix -->
 """
 
 from __future__ import annotations
@@ -21,6 +22,18 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 DIM_ORDER = ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8")
 REDLINE_ORDER = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
+GENRE_ORDER = (
+    "action",
+    "platformer",
+    "shooter",
+    "card-rpg",
+    "tower-defense",
+    "management",
+    "survival-crafting",
+    "puzzle",
+    "narrative",
+    "pvp-party",
+)
 REPO_ORDER = (
     "game-design-guide",
     "game-playtest-guide",
@@ -85,6 +98,11 @@ def load_rules(path: Path) -> Dict[str, Any]:
     missing_repos = [r for r in REPO_ORDER if r not in routing]
     if missing_repos:
         raise SystemExit(f"missing repos in five_repo_routing: {missing_repos}")
+
+    genres = rules.get("genres") or {}
+    missing_genres = [g for g in GENRE_ORDER if g not in genres]
+    if missing_genres:
+        raise SystemExit(f"missing genres in rules: {missing_genres}")
     return rules
 
 
@@ -176,10 +194,30 @@ def render_five_repo_bridge(rules: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_genre_matrix(rules: Dict[str, Any]) -> str:
+    genres = rules["genres"]
+    lines = [
+        "| 品类 ID | 涵盖子类型 | 首钩子上限 | 喘息谷带 | 连续高压上限 | Keystone 下限 | 优雅度下限 | 经济通胀上限 | 默认 N/A 维 |",
+        "| --- | --- | ---: | :---: | ---: | ---: | ---: | ---: | :---: |",
+    ]
+    for code in GENRE_ORDER:
+        row = genres[code]
+        rb = row.get("relief_ratio_band") or [0.15, 0.25]
+        na = "、".join(row.get("default_not_applicable") or []) or "—"
+        lines.append(
+            f"| `{code}` | {row.get('zh', code)} | ≤ {_fmt_num(row['hook_max_s'])}s | "
+            f"{_fmt_pct(rb[0])}–{_fmt_pct(rb[1])} | ≤ {_fmt_num(row['max_continuous_high_pressure_s'])}s | "
+            f"≥ {_fmt_pct(row['keystone_ratio_min'])} | ≥ {_fmt_num(row['elegance_ratio_min'])} | "
+            f"≤ {_fmt_num(row['economy_inflation_max'])}× | `{na}` |"
+        )
+    return "\n".join(lines)
+
+
 RENDERERS = {
     "f1-f8-weights": render_f1_f8_weights,
     "design-redlines": render_design_redlines,
     "five-repo-bridge": render_five_repo_bridge,
+    "genre-matrix": render_genre_matrix,
 }
 
 

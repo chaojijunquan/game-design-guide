@@ -9,6 +9,7 @@ import copy
 from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
+import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 PathLike = Union[str, Path]
@@ -29,6 +30,8 @@ DESIGN_WEIGHTS: Dict[str, int] = {
 
 ALL_DIMS: Tuple[str, ...] = ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8")
 
+CORE_DESIGN_DIMS: Tuple[str, ...] = ("F1", "F2", "F3", "F5")
+
 EVIDENCE_CAPS: Dict[str, Optional[float]] = {
     "E3": 5.0,
     "E2": 4.5,
@@ -40,7 +43,86 @@ AI_CAP: float = 4.5
 
 REDLINE_IDS: Tuple[str, ...] = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
 
-GENRES: Tuple[str, ...] = ("action", "card-rpg", "management", "puzzle")
+GENRES: Tuple[str, ...] = (
+    "action",
+    "platformer",
+    "shooter",
+    "card-rpg",
+    "tower-defense",
+    "management",
+    "survival-crafting",
+    "puzzle",
+    "narrative",
+    "pvp-party",
+)
+
+GENRE_ALIASES: Dict[str, str] = {
+    "roguelite": "action",
+    "roguelike": "action",
+    "bullet-heaven": "action",
+    "survivors": "action",
+    "arpg": "action",
+    "hack-and-slash": "action",
+    "beat-em-up": "action",
+    "metroidvania": "platformer",
+    "side-scroller": "platformer",
+    "parkour": "platformer",
+    "precision-platformer": "platformer",
+    "fps": "shooter",
+    "tps": "shooter",
+    "twin-stick": "shooter",
+    "shmup": "shooter",
+    "shoot-em-up": "shooter",
+    "extraction-shooter": "shooter",
+    "card": "card-rpg",
+    "deckbuilder": "card-rpg",
+    "dbg": "card-rpg",
+    "rpg": "card-rpg",
+    "jrpg": "card-rpg",
+    "turn-based": "card-rpg",
+    "turnbased": "card-rpg",
+    "srpg": "card-rpg",
+    "tactics": "card-rpg",
+    "td": "tower-defense",
+    "auto-battler": "tower-defense",
+    "autobattler": "tower-defense",
+    "auto-chess": "tower-defense",
+    "base-defense": "tower-defense",
+    "sim": "management",
+    "simulation": "management",
+    "tycoon": "management",
+    "city-builder": "management",
+    "factory": "management",
+    "colony-sim": "management",
+    "idle": "management",
+    "survival": "survival-crafting",
+    "sandbox": "survival-crafting",
+    "crafting": "survival-crafting",
+    "open-world-survival": "survival-crafting",
+    "logic": "puzzle",
+    "match3": "puzzle",
+    "match-3": "puzzle",
+    "sokoban": "puzzle",
+    "casual": "puzzle",
+    "physics-puzzle": "puzzle",
+    "visual-novel": "narrative",
+    "vn": "narrative",
+    "avg": "narrative",
+    "adventure": "narrative",
+    "interactive-fiction": "narrative",
+    "walking-sim": "narrative",
+    "dating-sim": "narrative",
+    "pvp": "pvp-party",
+    "competitive": "pvp-party",
+    "moba": "pvp-party",
+    "fighting": "pvp-party",
+    "party": "pvp-party",
+    "co-op": "pvp-party",
+    "coop": "pvp-party",
+    "battle-royale": "pvp-party",
+    "sports": "pvp-party",
+    "racing": "pvp-party",
+}
 
 MDA_AESTHETICS: Tuple[str, ...] = (
     "Sensation",
@@ -131,6 +213,9 @@ def validate_rules_integrity(rules: Mapping[str, Any]) -> None:
     redlines = rules.get("redlines")
     if not isinstance(redlines, Mapping) or any(r not in redlines for r in REDLINE_IDS):
         raise ValueError("rules.redlines must define DR-01..DR-06")
+    genres = rules.get("genres")
+    if not isinstance(genres, Mapping) or any(g not in genres for g in GENRES):
+        raise ValueError(f"rules.genres must define all 10 genres: {GENRES}")
     if rules.get("scoring_version") != SCORING_VERSION:
         raise ValueError(f"Unexpected scoring_version: {rules.get('scoring_version')!r}")
 
@@ -302,7 +387,17 @@ def make_redline(
     }
 
 
+def list_genres() -> List[str]:
+    """Return the ordered list of all 10 supported canonical genres."""
+    return list(GENRES)
+
+
 def normalize_genre(genre: Optional[str]) -> str:
-    """Normalize a genre string into one of the 4 supported baselines."""
-    g = str(genre or "action").strip().lower()
-    return g if g in GENRES else "action"
+    """Normalize a genre or alias into one of the 10 supported canonical baselines."""
+    raw = str(genre or "action").strip().lower()
+    slug = re.sub(r"[\s_]+", "-", raw).strip("-")
+    if slug in GENRES:
+        return slug
+    if slug in GENRE_ALIASES:
+        return GENRE_ALIASES[slug]
+    return "action"

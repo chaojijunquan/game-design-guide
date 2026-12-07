@@ -165,11 +165,17 @@ def sync_to_skills(bundle_bytes: bytes, repo_root: Path = REPO_ROOT) -> List[Pat
 
         cfg_dir = skill_path / "configs"
         if cfg_dir.is_dir():
+            has_genre_cfgs = any(p.name.startswith("genre-") for p in cfg_dir.iterdir() if p.is_file())
+            if has_genre_cfgs:
+                for cfg_src in sorted(root_configs.glob("genre-*.yaml")):
+                    cfg_dest = cfg_dir / cfg_src.name
+                    cfg_dest.write_bytes(cfg_src.read_bytes())
+                    synced.append(cfg_dest)
             for cfg_dest in sorted(cfg_dir.iterdir()):
                 if not cfg_dest.is_file():
                     continue
                 cfg_src = root_configs / cfg_dest.name
-                if cfg_src.is_file():
+                if cfg_src.is_file() and cfg_dest not in synced:
                     cfg_dest.write_bytes(cfg_src.read_bytes())
                     synced.append(cfg_dest)
 

@@ -305,6 +305,23 @@ def run_ui_and_parity(page: Page) -> None:
     js_rt = page.evaluate("() => window.DesignSim.routeFiveRepos({dims:['D6'], finding_type:'P0'}, window.DESIGN_RULES)")
     assert js_rt["primary_repo"] == py_rt["primary_repo"] == "game-design-guide"
 
+    # 9. v1.2 parity: 10-genre dropdown, no horizontal overflow, alias normalization & narrative N/A weight renorm
+    page.evaluate("() => window.__DESIGN_LAB__.setTab('pacing')")
+    g_cnt = page.evaluate("() => document.querySelectorAll('#p-g option').length")
+    assert g_cnt == 10, f"expected 10 genres in pacing dropdown, got {g_cnt}"
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    assert not overflow, "horizontal overflow detected on pacing tab"
+    js_alias = page.evaluate("() => [window.DesignSim.normalizeGenre('visual-novel', window.DESIGN_RULES), window.DesignSim.normalizeGenre('metroidvania', window.DESIGN_RULES), window.DesignSim.normalizeGenre('auto_battler', window.DESIGN_RULES)]")
+    assert js_alias == ["narrative", "platformer", "tower-defense"], f"JS alias mismatch: {js_alias}"
+    js_vn = page.evaluate("""() => window.DesignSim.scoreDesign({
+        genre: "vn", calibrated: false, not_applicable: ["F1"],
+        dimensions: {F1:{score:4,evidence:"E2"},F2:{score:4,evidence:"E2"},F3:{score:4,evidence:"E2"},F4:{score:4,evidence:"E2"},F5:{score:4,evidence:"E2"},F6:{score:4,evidence:"E2"}}
+    }, [], window.DESIGN_RULES)""")
+    assert js_vn["genre"] == "narrative" and js_vn["weighted"]["applicable_weight"] == 80
+    assert js_vn["weighted"]["complete"] is True and js_vn["weighted"]["total"] == 4.0
+    assert js_vn["weighted"]["not_applicable_dims"] == ["F7", "F8"]
+    assert js_vn["weighted"]["rejected_not_applicable"] == ["F1"]
+
 
 def main() -> int:
     static_checks()

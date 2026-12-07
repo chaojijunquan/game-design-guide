@@ -1,0 +1,32 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-survival-crafting",
+  "genre": "survival-crafting",
+  "thresholds": {
+    "max_hook_s": 30.0,
+    "relief_ratio_min": 0.2,
+    "relief_ratio_max": 0.35,
+    "max_continuous_high_pressure_s": 180.0,
+    "min_keystone_ratio": 0.3,
+    "min_elegance_ratio": 1.5,
+    "max_inflation_ratio": 4.5
+  },
+  "persona_win_rate_bands": {
+    "novice": [
+      0.15,
+      0.45
+    ],
+    "mid": [
+      0.45,
+      0.75
+    ],
+    "skilled": [
+      0.75,
+      0.95
+    ],
+    "learner": [
+      0.55,
+      0.85
+    ]
+  }
+}

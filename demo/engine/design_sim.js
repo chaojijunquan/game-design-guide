@@ -4,7 +4,7 @@
 const ALL_DIMS=["F1","F2","F3","F4","F5","F6","F7","F8"];
 const W={F1:15,F2:15,F3:10,F4:15,F5:15,F6:10,F7:10,F8:10};
 const CAPS={E3:5.0,E2:4.5,E1:3.5,E0:null};
-const GENRES=["action","card-rpg","management","puzzle"];
+const CORE_D=["F1","F2","F3","F5"],NA_T=new Set(["N/A","NA","NOT_APPLICABLE"]);
 const MDA_LIST=["Sensation","Fantasy","Narrative","Challenge","Fellowship","Discovery","Expression","Submission"];
 const P2D={D1:["F1","F2"],D4:["F2"],D5:["F5"],D6:["F3","F4"],D7:["F6"],D8:["F7"],D9:["F5"],D10:["F8"]};
 const CLOSED=new Set(["closed","resolved","fixed","closed_verified","wontfix","rejected","duplicate"]);
@@ -15,8 +15,9 @@ if(v==null||!isFinite(+v))return null;
 const p=10 ** d,s=Math.round(+v * 1e6)/ 1e6;
 return((s<0?-1:1)* Math.floor(Math.abs(s)* p + 0.5 + 1e-12))/ p;
 };
-const normG=(g)=>{const s=str(g||"action").toLowerCase();return GENRES.includes(s)?s:"action";};
 const rOf=(r)=>r||root.DESIGN_RULES||{};
+const normG=(g,r)=>{const s=str(g||"action").toLowerCase().replace(/[\s_]+/g,"-").replace(/^-+|-+$/g,""),rm=rOf(r),gs=rm.genres||{},al=rm.genre_aliases||{};if(s in gs)return s;if(al[s]&&(al[s] in gs))return al[s];return"action";};
+const isNA=(e)=>Boolean(e&&(e.not_applicable===true||str(e.status).toLowerCase()==="not_applicable"||NA_T.has(str(e.evidence||e.evidence_level).toUpperCase())));
 const mkRL=(code,detail,r)=>{
 const sp=rOf(r).redlines?.[code]||{},blk=Boolean(sp.blocking);
 return{code,title:str(sp.title||code),severity:str(sp.severity||(blk?"P0":"P1")),blocking:blk,dimensions:[...(sp.dimensions||[])],detail:str(detail)};
@@ -35,7 +36,7 @@ return rhu(h / Math.log2(w.length),4);
 }
 const pct=(a,q)=>{if(!a.length)return 0;const pos=q *(a.length - 1),lo=Math.floor(pos),hi=Math.min(lo + 1,a.length - 1);return a[lo]*(1 -(pos - lo))+ a[hi]*(pos - lo);};
 function auditLoop(spec,rules){
-const r=rOf(rules),g=normG(spec?.genre),gs=r.genres?.[g]||{},d4=r.redlines?.["DR-04"]||{};
+const r=rOf(rules),g=normG(spec?.genre,r),gs=r.genres?.[g]||{},d4=r.redlines?.["DR-04"]||{};
 const maxC=+(d4.max_unchunked_concepts_30s||3),maxW=+(d4.max_tutorial_words_per_step||45),minEl=+(gs.elegance_ratio_min||1.5),maxH=+(gs.hook_max_s||15);
 const rls=[],ws=[],at=spec?.atomic_loop||{};
 const missSt=["observe","decide","act","feedback","pattern_update"].filter((k)=>(typeof at[k]==="boolean"?!at[k]:!str(at[k])));
@@ -79,7 +80,7 @@ const lbl=ar>0.35||c30>3?"噪声焦虑区（认知过载）":(br>0.35||tw>95?"�
 return{points:pts,flow_ratio:fr,anxiety_ratio:ar,boredom_ratio:br,chunked_patterns:chunked,mode_label:lbl,status:rls.length?(ar>0.45?"fail":"warning"):"pass",redlines:rls};
 }
 function auditBrief(brief,rules){
-const r=rOf(rules),g=normG(brief?.genre),minEl=+(r.genres?.[g]?.elegance_ratio_min||1.5),rls=[],ws=[],mda=brief?.mda||{};
+const r=rOf(rules),g=normG(brief?.genre,r),minEl=+(r.genres?.[g]?.elegance_ratio_min||1.5),rls=[],ws=[],mda=brief?.mda||{};
 const pri=(mda.primary||[]).map(str).filter(Boolean),sec=(mda.secondary||[]).map(str).filter(Boolean),all=[...new Set([...pri,...sec])];
 const unk=all.filter((a)=>!MDA_LIST.includes(a));
 if(unk.length)rls.push(mkRL("DR-01","非标准MDA：" + unk.join(","),r));
@@ -101,7 +102,7 @@ if(elR===null)ws.push("缺优雅度计数");else if(elR<minEl)ws.push(`优雅度
 return{subcommand:"brief",genre:g,...tail(rls,ws),mda_primary:pri,mda_secondary:sec,mda_target_count:all.length,mda_contradictions:contras,atomic_verbs_count:verbs.length,incomplete_verbs:incV,concentric_loops_complete:!missL.length,missing_concentric_loops:missL,elegance_ratio:elR,elegance_min:minEl};
 }
 function auditChoices(table,rules){
-const r=rOf(rules),g=normG(table?.genre),gs=r.genres?.[g]||{},d2=r.redlines?.["DR-02"]||{},d5=r.redlines?.["DR-05"]||{};
+const r=rOf(rules),g=normG(table?.genre,r),gs=r.genres?.[g]||{},d2=r.redlines?.["DR-02"]||{},d5=r.redlines?.["DR-05"]||{};
 const wSh=+(d2.warn_share||0.65),bSh=+(d2.block_share||0.8),minH=+(d2.min_normalized_entropy||0.7),minK=+(gs.keystone_ratio_min||d5.min_keystone_ratio||0.3),maxF=+(d5.max_stat_filler_ratio||0.7);
 const rls=[],ws=[];
 const dAud=(table?.decision_points||[]).map((dp,idx)=>{
@@ -137,7 +138,7 @@ if(synC<0.5)ws.push(`协同连通度 ${(synC * 100).toFixed(1)}%`);
 return{subcommand:"choice-audit",genre:g,...tail(rls,ws),decision_audits:dAud,upgrade_audit:{total_upgrades:totU,keystone_count:ks,utility_count:ut,stat_filler_count:fl,keystone_ratio:kR,stat_filler_ratio:fR,synergy_connectivity:synC,isolated_upgrades:iso}};
 }
 function analyzePacing(tl,rules){
-const r=rOf(rules),g=normG(tl?.genre),gs=r.genres?.[g]||{},d6=r.redlines?.["DR-06"]||{};
+const r=rOf(rules),g=normG(tl?.genre,r),gs=r.genres?.[g]||{},d6=r.redlines?.["DR-06"]||{};
 const maxH=+(gs.hook_max_s||d6.max_hook_s||15),rB=gs.relief_ratio_band||[0.15,0.25],maxHP=+(gs.max_continuous_high_pressure_s||d6.max_continuous_high_pressure_s||120),maxDW=+(d6.max_dead_wait_ratio||0.15);
 const segs=[...(tl?.segments||[])].sort((a,b)=>(num(a.start_s)||0)-(num(b.start_s)||0));
 let totS=num(tl?.total_duration_s);if(!totS||totS<=0)totS=segs.reduce((m,s)=>Math.max(m,num(s.end_s)||0),0);
@@ -176,7 +177,7 @@ else if(!pn.includes(nxt)&&nxt>st)dfs(st,nxt,[...pn,nxt],[...pe,eid],nm);
 Object.keys(adj).sort().forEach((n)=>dfs(n,n,[n],[],1));return found;
 }
 function simulateEconomy(graph,opts={},rules){
-const r=rOf(rules),g=normG(graph?.genre),gs=r.genres?.[g]||{},d3=r.redlines?.["DR-03"]||{};
+const r=rOf(rules),g=normG(graph?.genre,r),gs=r.genres?.[g]||{},d3=r.redlines?.["DR-03"]||{};
 const maxDL=+(d3.max_deadlock_rate||0.15),maxInf=+(gs.economy_inflation_max||d3.max_inflation_ratio||5);
 const nT=Math.max(1,Math.round(+(opts.turns||graph?.turns||30))),nR=Math.max(1,Math.round(+(opts.runs||graph?.runs||200))),seed=Math.round(+(opts.seed??graph?.seed??42));
 const pSp={},pOrd=[];
@@ -234,12 +235,17 @@ if(posFb>0&&negFb===0)ws.push("含正反馈但无负反馈阻尼边");
 return{subcommand:"economy-sim",genre:g,...tail(rls,ws),seed,turns:nT,runs:nR,deadlock_rate:dlRate,max_inflation_ratio:rhu(maxInfl,3)||0,arbitrage_loops:arb,feedback_balance:{positive_edges:posFb,negative_edges:negFb},pool_summaries:pSum};
 }
 function scoreDesign(ev,audits,rules){
-const r=rOf(rules),e=ev||{},g=normG(e.genre),aiCap=num(r.ai_cap)||4.5,caps=r.evidence_caps||CAPS,meta=r.dimensions||{},cal=Boolean(e.calibrated),dIn=e.dimensions||{};
-const dimRes={},unt=[];let tW=0,wSum=0,aiCapped=false;
+const r=rOf(rules),e=ev||{},g=normG(e.genre,r),aiCap=num(r.ai_cap)||4.5,caps=r.evidence_caps||CAPS,meta=r.dimensions||{},cal=Boolean(e.calibrated),dIn=e.dimensions||{};
+const core=new Set(r.core_design_dims||CORE_D),gs=r.genres?.[g]||{},expNA=new Set((e.not_applicable||[]).map((x)=>str(x).toUpperCase())),defNA=new Set((gs.default_not_applicable||[]).map((x)=>str(x).toUpperCase()));
+for(const d of ALL_DIMS)if(isNA(dIn[d]))expNA.add(d);
+const dimRes={},unt=[],naD=[],rejNA=[];let tW=0,naW=0,wSum=0,aiCapped=false;
 for(const d of ALL_DIMS){
 const m=meta[d]||{},w=+(m.weight||W[d]),ent=dIn[d]||{};
-let lv=String(ent.evidence||ent.evidence_level||"E0").trim().toUpperCase();if(!(lv in caps))lv="E0";
-const raw=num(ent.score??ent.raw_score),rs=[];let eff=null;
+const rawEv=str(ent.evidence||ent.evidence_level||"E0").toUpperCase(),lv=(rawEv in caps)?rawEv:"E0",raw=num(ent.score??ent.raw_score);
+const hasV=raw!==null&&lv!=="E0"&&caps[lv]!==null&&!isNA(ent),reqNA=expNA.has(d)||(defNA.has(d)&&!hasV),rs=[];
+if(reqNA&&!core.has(d)){naD.push(d);naW+=w;dimRes[d]={name:String(m.name||d),weight:w,playtest_dims:[...(m.playtest_dims||[])],not_applicable:true,raw_score:null,evidence_level:"N/A",effective_score:null,cap_reasons:["不适用(权重已重归一)"],note:str(ent.note)};continue;}
+if(reqNA&&core.has(d)){rejNA.push(d);rs.push("核心维不可排除");}
+let eff=null;
 if(lv==="E0"||caps[lv]===null||raw===null){unt.push(d);rs.push("E0 未取证");}
 else{
 eff=Math.max(1,Math.min(5,raw));
@@ -247,15 +253,15 @@ if(eff>caps[lv]){eff=caps[lv];rs.push(`证据 ${lv} 封顶 ${caps[lv]}`);}
 if(!cal&&eff>aiCap){eff=aiCap;aiCapped=true;rs.push(`AI 硬封顶 ${aiCap}`);}
 eff=rhu(eff,2);tW +=w;wSum +=w * eff;
 }
-dimRes[d]={name:String(m.name||d),weight:w,playtest_dims:[...(m.playtest_dims||[])],raw_score:raw!==null?rhu(raw,2):null,evidence_level:lv,effective_score:eff,cap_reasons:rs,note:String(ent.note||"").trim()};
+dimRes[d]={name:String(m.name||d),weight:w,playtest_dims:[...(m.playtest_dims||[])],not_applicable:false,raw_score:raw!==null?rhu(raw,2):null,evidence_level:lv,effective_score:eff,cap_reasons:rs,note:str(ent.note)};
 }
 const seen=new Set(),rls=[];
 for(const it of[...(e.redlines_detected||[]),...(e.redlines||[]),...(audits||[]).flatMap((a)=>a?.redlines||[])]){
 if(!it?.code)continue;const k=`${it.code}|${it.detail || ""}`;if(seen.has(k))continue;seen.add(k);
 rls.push({code:String(it.code),title:String(it.title||it.code),severity:String(it.severity||(it.blocking?"P0":"P1")),blocking:Boolean(it.blocking),dimensions:[...(it.dimensions||[])],detail:String(it.detail||"")});
 }
-const blk=rls.filter((x)=>x.blocking),comp=!unt.length&&tW===100,part=tW>0?rhu(wSum / tW,2):null;
-return{subcommand:"score",genre:g,scoring_version:r.scoring_version||"design-v1.0-fun-first",calibrated:cal,human_playtesters:Math.round(num(e.human_playtesters)||0),ai_cap:aiCap,ai_capped:aiCapped,status:blk.length?"fail":(!comp?"untested":(rls.length?"warning":"pass")),dimensions:dimRes,weighted:{complete:comp,total:comp?part:null,partial_renormalized:part,tested_weight:tW,untested_weight:100 - tW,untested_dims:unt},redlines:rls,blocking_redlines:blk};
+const blk=rls.filter((x)=>x.blocking),appW=100 - naW,comp=!unt.length&&appW>0&&tW===appW,part=tW>0?rhu(wSum / tW,2):null;
+return{subcommand:"score",genre:g,scoring_version:r.scoring_version||"design-v1.0-fun-first",calibrated:cal,human_playtesters:Math.round(num(e.human_playtesters)||0),ai_cap:aiCap,ai_capped:aiCapped,status:blk.length?"fail":(!comp?"untested":(rls.length?"warning":"pass")),dimensions:dimRes,weighted:{complete:comp,total:comp?rhu(wSum / appW,2):null,partial_renormalized:part,applicable_weight:appW,tested_weight:tW,untested_weight:appW - tW,untested_dims:unt,not_applicable_dims:naD,rejected_not_applicable:rejNA},redlines:rls,blocking_redlines:blk};
 }
 const PB={
 F1:["重构核心循环与首30秒钩子",["DR-06"],["Koster","Schell"],"微目标前置至5-10s，删前置弹窗，动词绑正反馈","首反馈<=15s；单拍2-5s"],
@@ -297,12 +303,12 @@ if(s!==null)for(const fd of fds){fSc[fd].push(s);if(nt)fNt[fd].push(`${pd}:${nt}
 }
 const dOut={};
 for(const fd of ALL_DIMS)dOut[fd]=fSc[fd].length?{score:rhu(fSc[fd].reduce((a,b)=>a + b,0)/ fSc[fd].length,2),evidence:fEv[fd],note:fNt[fd].join("；")}:{score:null,evidence:"E0",note:"未覆盖"};
-return scoreDesign({title:pt?.title||"Playtest-Derived",genre:normG(pt?.genre),calibrated:Boolean(pt?.calibrated),human_playtesters:pt?.human_playtesters||0,dimensions:dOut},[],rules);
+return scoreDesign({title:pt?.title||"Playtest-Derived",genre:normG(pt?.genre,rules),calibrated:Boolean(pt?.calibrated),human_playtesters:pt?.human_playtesters||0,dimensions:dOut},[],rules);
 }
 const SYN1_KW=["强耦合","移瞄耦合","朝向耦合","朝向锁","锁死","无法风筝","不能风筝","风筝死锁","coupled","aim lock","cannot kite"];
 function diagnoseSyndromes(o={}){
 const pd=o.playtest_scores?.dimensions||{},dd=o.design_score?.dimensions||{},m=o.playtest_metrics||{},ms=m.summary||{},ps=m.personas||{};
-const gd=(s,k)=>num(s[k]?.effective_score??s[k]?.score);
+const gd=(s,k)=>(!s[k]||isNA(s[k])?null:num(s[k].effective_score??s[k].score));
 const[d1,d2,d4,d5,d6,d7,d8,d9,d10]=["D1","D2","D4","D5","D6","D7","D8","D9","D10"].map((k)=>gd(pd,k));
 const[f3,f4,f5]=["F3","F4","F5"].map((k)=>gd(dd,k));
 const af=(Array.isArray(o.playtest_findings)?o.playtest_findings:(o.playtest_findings?.items||[])).filter((f)=>f&&!CLOSED.has(String(f.status||"active").toLowerCase()));
@@ -319,20 +325,24 @@ if(((mw!==null&&uw!==null&&mw>=0.85&&uw>=0.85&&Math.abs(uw - mw)<0.1)||(ow!==nul
 return out;
 }
 function buildPrescriptions(opts={},rules){
-const qB=+(opts.quality_bar??4.0),{playtest_scores:ptS,playtest_metrics:ptM,playtest_findings:ptF,playtest_video:ptV,design_score:dS}=opts;
-const g=normG(opts.genre||dS?.genre||ptS?.genre||ptM?.genre||"action");
+const r=rOf(rules),qB=+(opts.quality_bar??4.0),{playtest_scores:ptS,playtest_metrics:ptM,playtest_findings:ptF,playtest_video:ptV,design_score:dS}=opts;
+const g=normG(opts.genre||dS?.genre||ptS?.genre||ptM?.genre||"action",r),hMax=+(r.genres?.[g]?.hook_max_s||15);
+const naF=new Set((dS?.weighted?.not_applicable_dims||[]).map((x)=>str(x).toUpperCase())),naP=new Set([...(ptS?.not_applicable||[]),...(ptS?.weighted?.not_applicable_dims||[])].map((x)=>str(x).toUpperCase()));
+for(const fd of ALL_DIMS)if(isNA(dS?.dimensions?.[fd]))naF.add(fd);
+for(const[pd,e]of Object.entries(ptS?.dimensions||{}))if(isNA(e))naP.add(str(pd).toUpperCase());
+for(const pd of naP)for(const fd of P2D[pd]||[])naF.add(fd);
 const syndromes=diagnoseSyndromes(opts);
 const actF=(Array.isArray(ptF)?ptF:(ptF?.items||[])).filter((f)=>f&&!CLOSED.has(String(f.status||"active").toLowerCase()));
 const keeps=actF.filter((f)=>String(f.type||"").toUpperCase()==="L").map((f)=>({id:String(f.id||""),title:String(f.title||""),reason:String(f.reason||"")}));
 const weak={},cross=[];
-const reg=(fd,src,sc,txt,st,pr,rl)=>{const b=(weak[fd]||={src:[],sc:[],ev:[],st:new Set(),pr:[],rl:[]});if(!b.src.includes(src))b.src.push(src);if(sc!=null)b.sc.push(sc);if(txt&&!b.ev.includes(txt))b.ev.push(txt);b.st.add(st);b.pr.push(pr);if(rl&&!b.rl.includes(rl))b.rl.push(rl);};
+const reg=(fd,src,sc,txt,st,pr,rl)=>{if(naF.has(fd))return;const b=(weak[fd]||={src:[],sc:[],ev:[],st:new Set(),pr:[],rl:[]});if(!b.src.includes(src))b.src.push(src);if(sc!=null)b.sc.push(sc);if(txt&&!b.ev.includes(txt))b.ev.push(txt);b.st.add(st);b.pr.push(pr);if(rl&&!b.rl.includes(rl))b.rl.push(rl);};
 const mkX=(priority,title,src,st,rc,ln,ch,bd,repo,sk)=>({priority,title,source_dims:[src],design_dims:[],redlines:[],evidence_status:st,root_cause:rc,theory_lenses:[{name:ln}],mechanism_changes:[ch],numeric_starting_band:bd,five_repo_route:{repo,target_skill:sk}});
 if(dS?.dimensions){
 for(const fd of ALL_DIMS){const e=dS.dimensions[fd],sc=num(e?.effective_score);if(sc!==null&&sc<qB)reg(fd,fd,sc,`${fd} 实评 ${sc}/${qB}`,/E[23]/.test(e.evidence_level)?"confirmed":"assumed",sc<3?"P0":"P1");}
 for(const rl of dS.redlines||[])for(const fd of rl.dimensions||[])if(ALL_DIMS.includes(fd))reg(fd,fd,null,`红线 ${rl.code}：${rl.detail}`,"confirmed",rl.blocking?"P0":"P1",rl.code);
 }
 for(const[pd,e]of Object.entries(ptS?.dimensions||{})){
-if(!e||typeof e!=="object")continue;
+if(!e||typeof e!=="object"||naP.has(str(pd).toUpperCase())||isNA(e))continue;
 const sc=num(e.effective_score??e.score),lv=String(e.evidence_level||"E2").toUpperCase(),nt=String(e.deduction_note||e.note||"").trim(),st=/E[23]/.test(lv)?"confirmed":"assumed";
 if(P2D[pd]&&sc!==null&&sc<qB)for(const fd of P2D[pd])reg(fd,pd,sc,`试玩 ${pd} ${sc}/${qB}${nt ? "(" + nt + ")" : ""}`,st,sc<3?"P0":"P1");
 if(pd==="D3"&&sc!==null&&sc<qB){const vn=Object.entries(ptV?.hit_feel_scorecard?.items||{}).filter(([,v])=>(num(v?.score)||5)<3.5).map(([k,v])=>`${k}=${v.score}`);cross.push(mkX("P1","转交打击感仓：补齐命中四拍（D3）","D3",st,`D3 ${sc}/${qB}${vn.length ? "；" + vn.join(",") : ""}`,"Schell","接入四档顿帧/闪白/震屏与分层音效","轻击1-2f闪白+2-3f顿帧；重击4-6f","game-hit-feel-guide","game-hit-feel-brief -> add -> eval"));}
@@ -340,7 +350,7 @@ else if(pd==="D11A"){const a5=num(e.subanchors?.A5?.effective_score??e.subanchor
 else if((pd==="D2"||pd==="D12")&&sc!==null&&sc<qB)cross.push(mkX(pd==="D12"&&sc<3.5?"P0":"P1",`转交工程仓：修复操控或稳定性（${pd}）`,pd,st,`${pd} ${sc}/${qB}`,"Hodent","复现报错/延迟并按TDD补回归测试与输入缓冲","输入响应<=2帧；报错=0","game-dev-guide","diagnosing-bugs / game-architecture"));
 }
 const ms=ptM?.summary||{};
-if((num(ms.first_success_p50_s)||0)>15)reg("F1","D1",null,`首反馈 ${ms.first_success_p50_s}s`,"confirmed",ms.first_success_p50_s>30?"P0":"P1","DR-06");
+if((num(ms.first_success_p50_s)||0)>hMax)reg("F1","D1",null,`首反馈 ${ms.first_success_p50_s}s`,"confirmed",ms.first_success_p50_s>Math.max(30,hMax*1.5)?"P0":"P1","DR-06");
 if((num(ms.unfair_death_ratio)||0)>0.05)reg("F2","D4",null,`不公平死 ${(ms.unfair_death_ratio * 100).toFixed(1)}%`,"confirmed",ms.unfair_death_ratio>0.15?"P0":"P1");
 if((num(ms.dominant_strategy_share)||0)>0.65)reg("F4","D6",null,`单一策略 ${(ms.dominant_strategy_share * 100).toFixed(1)}%`,"confirmed",ms.dominant_strategy_share>0.8?"P0":"P1",ms.dominant_strategy_share>0.8?"DR-02":null);
 if((num(ms.dead_wait_ratio)||0)>=0.15)reg("F5","D9",null,`空等 ${(ms.dead_wait_ratio * 100).toFixed(1)}%`,"confirmed","P1","DR-06");
@@ -352,5 +362,5 @@ const list=[...ord.map((fd)=>{const w=weak[fd],[t,rl,ln,ch,bd]=PB[fd],top=w.pr.r
 const sum={};list.forEach((it,i)=>{it.id=`GD${String(i + 1).padStart(2, "0")}`;sum[it.five_repo_route.repo]=(sum[it.five_repo_route.repo]||0)+ 1;});
 return{subcommand:"prescribe",genre:g,quality_bar:qB,syndromes,prescription_count:list.length,five_repo_summary:sum,prescriptions:list,keep_highlights:keeps};
 }
-root.DesignSim={ALL_DIMS,MDA_LIST,roundHalfUp:rhu,mulberry32,shannonNormalizedEntropy:entropy,auditLoop,simulateKosterCorridor,auditBrief,auditChoices,analyzePacing,simulateEconomy,scoreDesign,routeFiveRepos,inferDesignEvidenceFromPlaytest,diagnoseSyndromes,buildPrescriptions};
+root.DesignSim={ALL_DIMS,MDA_LIST,normalizeGenre:normG,roundHalfUp:rhu,mulberry32,shannonNormalizedEntropy:entropy,auditLoop,simulateKosterCorridor,auditBrief,auditChoices,analyzePacing,simulateEconomy,scoreDesign,routeFiveRepos,inferDesignEvidenceFromPlaytest,diagnoseSyndromes,buildPrescriptions};
 })(typeof window!=="undefined"?window:globalThis);

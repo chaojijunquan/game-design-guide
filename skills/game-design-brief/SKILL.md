@@ -14,7 +14,7 @@ description: >-
 
 1. 读 `references/mda-and-core-loops.md`：先锁定 `1` 主 + `≤ 2` 副 MDA 乐趣靶心（总数 `≤ 3`），反推核心原子动词（准备 → 行动 → 结果 → 反馈）与 `30s / 3m / 30m` 三层同心循环，并核算 Sylvester 优雅度比率（`涌现交互 / 核心规则 ≥ 1.5`）。
 2. 读 `references/cognitive-onboarding.md`：按 Hodent 认知上限约束任意 30 秒窗口未组块新概念 `≤ 3` 个、单步文字 `≤ 45` 字，规划任天堂四步做中学（起-承-转-合）与首 15 秒正反馈钩子。
-3. 复制并填写 `templates/design-brief.example.json`，明确 `non_goals`（反目标）并排查 `DR-01`（MDA 自相矛盾）。
+3. 复制并填写 `templates/design-brief.example.json`，选定 10 大主干品类之一（`action/platformer/shooter/card-rpg/tower-defense/management/survival-crafting/puzzle/narrative/pvp-party`，兼容 60+ 子类型别名），明确 `non_goals`（反目标）并排查 `DR-01`（MDA 自相矛盾）。
 4. 在本技能目录运行校验并一键导出 `game-playtest-guide` 兼容的 `brief.json`（含 `game/round/tier/genre_profile/core_experience/target_feel/mda_primary/locked_at`）：
    `python -B scripts/design_eval_cli.py brief templates/design-brief.example.json --config configs/design-default.yaml --require-pass --export-playtest-brief out/playtest-brief.json`
 5. 若返回退出码 `2`（触发 `DR-01` 阻断），必须在设计层裁决「改目标情绪」还是「改规则激励」，禁止和稀泥或直接进代码调数值。

@@ -12,9 +12,9 @@ description: >-
 
 ## 步骤
 
-1. 读 `references/rubric-f1-f8-and-redlines.md`：核对 `F1–F8` 权重（总和 `100`）、`E0–E3` 证据封顶、`AI ≤ 4.5` 诚实上限与 `DR-01..DR-06` 阻断判定；未测维度一律记 `E0` 不得假绿。
+1. 读 `references/rubric-f1-f8-and-redlines.md`：核对 `F1–F8` 权重（总和 `100`）、`E0–E3` 证据封顶、`AI ≤ 4.5` 诚实上限、`DR-01..DR-06` 阻断判定与 `not_applicable` 权重重归一（核心维 `F1/F2/F3/F5` 不可排除，纯 `narrative` 默认排除 `F7/F8`；未测维一律记 `E0` 不得假绿）。
 2. 读 `references/playtest-to-design-bridge.md`：执行五仓正交分流（`D3`→打击感、`D11A.A5`→UI、`D2/D12`→开发、`D1/D4/D5/D6/D7/D8/D9/D10` 与 `P0`→设计仓精确四联技能）。
-3. 评测后改进游戏时，运行 `prescribe --playtest-brief`（可选 `--design-brief`、`--auto-design-score`）锚定立项初心，输出联合症候群诊断（`SYN-01..05`）、`Wave 1–3` 三波次方向与 `Step 1..4` 详细步骤：
+3. 评测后改进游戏时，运行 `prescribe --playtest-brief`（可选 `--design-brief`、`--auto-design-score`，`--genre` 支持 10 大品类与 60+ 别名，自动跳过 `not_applicable` 维度）输出联合症候群诊断（`SYN-01..05`）、`Wave 1–3` 三波次方向与 `Step 1..4` 详细步骤：
    `python -B scripts/design_eval_cli.py prescribe --playtest-scores merged.json --playtest-metrics metrics.json --playtest-findings findings.json --playtest-video video-score.json --playtest-brief brief.json --auto-design-score --genre <品类> --out-dir out/prescribe`
 4. 运行 `score`（支持 `--from-playtest-scores`/`--from-playtest-metrics` 一键合成）、`tasks`、`report`（可选 `--previous-score`/`--previous-prescriptions` 跨轮对比）、`route` 生成报告与 `GD01.md..GDnn.md` 施工卡：
    - `python -B scripts/design_eval_cli.py score --from-playtest-scores merged.json --from-playtest-metrics metrics.json --out out/design-score.json`

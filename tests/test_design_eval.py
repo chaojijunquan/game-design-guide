@@ -59,7 +59,18 @@ def test_rules_json_weights_and_structure() -> None:
     assert rules["dimensions"]["F3"]["handles_p0"] is True
     assert EVIDENCE_CAPS == {"E3": 5.0, "E2": 4.5, "E1": 3.5, "E0": None}
     assert set(REDLINE_IDS) == {"DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06"}
-    assert set(rules["genres"].keys()) == {"action", "card-rpg", "management", "puzzle"}
+    assert set(rules["genres"].keys()) == {
+        "action",
+        "platformer",
+        "shooter",
+        "card-rpg",
+        "tower-defense",
+        "management",
+        "survival-crafting",
+        "puzzle",
+        "narrative",
+        "pvp-party",
+    }
     assert set(rules["five_repo_routing"].keys()) == {
         "game-design-guide",
         "game-dev-guide",
@@ -1587,6 +1598,252 @@ def test_v11_syn01_ignores_positive_kiting_mentions_and_l_highlights() -> None:
     syns = diagnose_syndromes(playtest_scores=pt, playtest_findings=findings, design_score=ds)
     ids = [s["id"] for s in syns]
     assert "SYN-01" not in ids
+
+
+# ---------------------------------------------------------------------------
+# 11. v1.2 All-Genres (10 Genres, 30+ Aliases, N/A Weight Renormalization,
+#     Core-Dim Guard, Genre-Aware Playbooks & Narrative N/A Skipping)
+# ---------------------------------------------------------------------------
+
+
+def test_v12_ten_genres_schema_aliases_and_configs() -> None:
+    from design_eval.schema import (
+        CORE_DESIGN_DIMS,
+        GENRE_ALIASES,
+        GENRES,
+        list_genres,
+        load_config,
+        load_rules_json,
+        normalize_genre,
+    )
+
+    expected_genres = (
+        "action",
+        "platformer",
+        "shooter",
+        "card-rpg",
+        "tower-defense",
+        "management",
+        "survival-crafting",
+        "puzzle",
+        "narrative",
+        "pvp-party",
+    )
+    assert GENRES == expected_genres
+    assert list_genres() == list(expected_genres)
+    assert CORE_DESIGN_DIMS == ("F1", "F2", "F3", "F5")
+    assert len(GENRE_ALIASES) >= 30
+
+    rules = load_rules_json()
+    assert rules["core_design_dims"] == ["F1", "F2", "F3", "F5"]
+    assert isinstance(rules["genre_aliases"], dict) and len(rules["genre_aliases"]) >= 30
+    assert rules["genres"]["narrative"]["default_not_applicable"] == ["F7", "F8"]
+
+    # Original 4 genres thresholds must remain 100% unchanged
+    assert rules["genres"]["action"]["hook_max_s"] == 15.0
+    assert rules["genres"]["action"]["keystone_ratio_min"] == 0.35
+    assert rules["genres"]["card-rpg"]["keystone_ratio_min"] == 0.40
+    assert rules["genres"]["management"]["economy_inflation_max"] == 4.0
+    assert rules["genres"]["puzzle"]["elegance_ratio_min"] == 2.0
+
+    # Alias normalization (case, spaces, underscores, unknown fallback)
+    alias_cases = {
+        "roguelite": "action",
+        "Bullet Heaven": "action",
+        "metroidvania": "platformer",
+        "precision_platformer": "platformer",
+        "FPS": "shooter",
+        "twin_stick": "shooter",
+        "deckbuilder": "card-rpg",
+        "JRPG": "card-rpg",
+        "td": "tower-defense",
+        "auto_chess": "tower-defense",
+        "tycoon": "management",
+        "city_builder": "management",
+        "survival": "survival-crafting",
+        "open world survival": "survival-crafting",
+        "match-3": "puzzle",
+        "sokoban": "puzzle",
+        "visual_novel": "narrative",
+        "VN": "narrative",
+        "moba": "pvp-party",
+        "co_op": "pvp-party",
+        "unknown-weird-genre": "action",
+        None: "action",
+    }
+    for raw, target in alias_cases.items():
+        assert normalize_genre(raw) == target, f"alias {raw!r} -> expected {target}"
+
+    # All 10 genre configs exist, extend design-default.yaml, and load cleanly
+    for g in expected_genres:
+        cfg_path = CONFIGS_DIR / f"genre-{g}.yaml"
+        assert cfg_path.is_file(), f"missing {cfg_path}"
+        cfg = load_config(cfg_path)
+        assert cfg["genre"] == g
+        assert cfg["ai_cap"] == 4.5
+
+
+def test_v12_score_not_applicable_renormalization_and_core_dim_protection() -> None:
+    from design_eval.scorer import score_design
+
+    # 1. Pure narrative game: F7 & F8 auto-default to not_applicable -> applicable_weight=80, complete=True
+    vn_payload = {
+        "title": "Pure Visual Novel",
+        "genre": "visual-novel",
+        "calibrated": False,
+        "dimensions": {
+            "F1": {"score": 4.2, "evidence": "E2"},
+            "F2": {"score": 4.0, "evidence": "E2"},
+            "F3": {"score": 4.4, "evidence": "E2"},
+            "F4": {"score": 4.1, "evidence": "E2"},
+            "F5": {"score": 4.3, "evidence": "E2"},
+            "F6": {"score": 4.0, "evidence": "E2"},
+        },
+    }
+    res_vn = score_design(vn_payload)
+    assert res_vn["genre"] == "narrative"
+    assert res_vn["status"] == "pass"
+    assert res_vn["weighted"]["applicable_weight"] == 80
+    assert res_vn["weighted"]["tested_weight"] == 80
+    assert res_vn["weighted"]["untested_weight"] == 0
+    assert res_vn["weighted"]["complete"] is True
+    assert res_vn["weighted"]["not_applicable_dims"] == ["F7", "F8"]
+    assert res_vn["weighted"]["rejected_not_applicable"] == []
+    # (15*4.2 + 15*4.0 + 10*4.4 + 15*4.1 + 15*4.3 + 10*4.0) / 80 = 333.0 / 80 = 4.1625 -> 4.16
+    assert res_vn["weighted"]["total"] == 4.16
+    assert res_vn["dimensions"]["F7"]["not_applicable"] is True
+    assert res_vn["dimensions"]["F8"]["not_applicable"] is True
+    assert res_vn["dimensions"]["F1"]["not_applicable"] is False
+
+    # 2. Hybrid narrative RPG: explicitly provides F7/F8 scores -> must count normally (applicable_weight=100)
+    hybrid_payload = dict(vn_payload)
+    hybrid_dims = dict(vn_payload["dimensions"])
+    hybrid_dims["F7"] = {"score": 3.8, "evidence": "E2"}
+    hybrid_dims["F8"] = {"score": 3.6, "evidence": "E2"}
+    hybrid_payload["dimensions"] = hybrid_dims
+    res_hyb = score_design(hybrid_payload)
+    assert res_hyb["weighted"]["applicable_weight"] == 100
+    assert res_hyb["weighted"]["tested_weight"] == 100
+    assert res_hyb["weighted"]["not_applicable_dims"] == []
+    assert res_hyb["dimensions"]["F7"]["not_applicable"] is False
+    assert res_hyb["dimensions"]["F7"]["effective_score"] == 3.8
+
+    # 3. Explicit per-dim N/A + evidence/config N/A + core dim rejection (F1, F3 cannot be excluded)
+    guard_payload = {
+        "title": "Guard Check",
+        "genre": "platformer",
+        "calibrated": True,
+        "not_applicable": ["F1", "F7"],
+        "dimensions": {
+            "F1": {"score": 4.0, "evidence": "E3"},
+            "F2": {"score": 4.0, "evidence": "E3"},
+            "F3": {"not_applicable": True, "score": None, "evidence": "N/A"},
+            "F4": {"score": 4.0, "evidence": "E3"},
+            "F5": {"score": 4.0, "evidence": "E3"},
+            "F6": {"score": 4.0, "evidence": "E3"},
+            "F7": {"score": 2.0, "evidence": "E2"},
+            "F8": {"evidence": "N/A"},
+        },
+    }
+    res_guard = score_design(guard_payload, config={"not_applicable": ["F5"]})
+    assert set(res_guard["weighted"]["rejected_not_applicable"]) == {"F1", "F3", "F5"}
+    assert res_guard["weighted"]["not_applicable_dims"] == ["F7", "F8"]
+    assert res_guard["weighted"]["applicable_weight"] == 80
+    # F3 was rejected from N/A and had no score -> remains untested
+    assert res_guard["dimensions"]["F3"]["not_applicable"] is False
+    assert "F3" in res_guard["weighted"]["untested_dims"]
+    assert res_guard["weighted"]["complete"] is False
+    assert res_guard["status"] == "untested"
+
+
+def test_v12_synthesize_and_prescribe_narrative_skips_na_and_all_genres_have_playbooks() -> None:
+    from design_eval.prescribe import DESIGN_PLAYBOOK, build_prescriptions
+    from design_eval.schema import ALL_DIMS, GENRES
+    from design_eval.scorer import score_design, synthesize_evidence_from_playtest
+
+    # Every F1..F8 playbook must have dedicated changes for all 10 genres
+    for fd in ALL_DIMS:
+        changes_map = DESIGN_PLAYBOOK[fd]["changes"]
+        for g in GENRES:
+            assert g in changes_map and len(changes_map[g]) >= 2, f"{fd} missing playbook for {g}"
+
+    # Distinct genre prescriptions for new genres (e.g. platformer vs tower-defense vs pvp-party)
+    low_pt = {
+        "dimensions": {
+            "D1": {"effective_score": 2.6, "evidence_level": "E2"},
+            "D6": {"effective_score": 2.5, "evidence_level": "E2"},
+            "D8": {"effective_score": 2.4, "evidence_level": "E2"},
+            "D10": {"effective_score": 2.5, "evidence_level": "E2"},
+        }
+    }
+    rx_plat = build_prescriptions(playtest_scores=low_pt, genre="metroidvania")
+    rx_td = build_prescriptions(playtest_scores=low_pt, genre="auto-battler")
+    rx_pvp = build_prescriptions(playtest_scores=low_pt, genre="moba")
+    assert rx_plat["genre"] == "platformer"
+    assert rx_td["genre"] == "tower-defense"
+    assert rx_pvp["genre"] == "pvp-party"
+    plat_txt = " ".join(c for it in rx_plat["prescriptions"] for c in it["mechanism_changes"])
+    td_txt = " ".join(c for it in rx_td["prescriptions"] for c in it["mechanism_changes"])
+    pvp_txt = " ".join(c for it in rx_pvp["prescriptions"] for c in it["mechanism_changes"])
+    assert plat_txt != td_txt and td_txt != pvp_txt
+
+    # Narrative playtest with D8 & D3 marked not_applicable -> F7/F8 & D3 must NOT receive prescriptions
+    vn_pt = {
+        "genre": "visual-novel",
+        "dimensions": {
+            "D1": {"effective_score": 3.0, "evidence_level": "E2"},
+            "D3": {"effective_score": None, "evidence_level": "N/A", "not_applicable": True},
+            "D4": {"effective_score": 3.8, "evidence_level": "E2"},
+            "D5": {"effective_score": 3.9, "evidence_level": "E2"},
+            "D6": {"effective_score": 2.8, "evidence_level": "E2"},
+            "D7": {"effective_score": 3.9, "evidence_level": "E2"},
+            "D8": {"effective_score": None, "evidence_level": "N/A", "not_applicable": True},
+            "D9": {"effective_score": 4.0, "evidence_level": "E2"},
+        },
+    }
+    ev_vn = synthesize_evidence_from_playtest(vn_pt, genre="vn")
+    assert ev_vn["genre"] == "narrative"
+    assert set(ev_vn.get("not_applicable") or []) >= {"F7", "F8"}
+    sc_vn = score_design(ev_vn)
+    assert sc_vn["weighted"]["not_applicable_dims"] == ["F7", "F8"]
+    assert sc_vn["weighted"]["applicable_weight"] == 80
+    assert sc_vn["weighted"]["complete"] is True
+
+    rx_vn = build_prescriptions(playtest_scores=vn_pt, design_score=sc_vn, genre="vn")
+    rx_dims = {d for it in rx_vn["prescriptions"] for d in it["design_dims"]}
+    rx_src = {d for it in rx_vn["prescriptions"] for d in it["source_dims"]}
+    assert "F7" not in rx_dims and "F8" not in rx_dims
+    assert "D3" not in rx_src
+    assert {"F1", "F3", "F4"}.intersection(rx_dims)
+
+
+def test_v12_all_subcommands_accept_genre_aliases() -> None:
+    from design_eval.brief import audit_brief
+    from design_eval.choice_audit import audit_choices
+    from design_eval.economy_sim import simulate_economy
+    from design_eval.loop_audit import audit_loop
+    from design_eval.pacing_curve import analyze_pacing
+
+    b_doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    b_doc["genre"] = "metroidvania"
+    assert audit_brief(b_doc)["genre"] == "platformer"
+
+    l_doc = json.loads((TEMPLATES_DIR / "loop-spec.example.json").read_text(encoding="utf-8"))
+    l_doc["genre"] = "twin-stick"
+    assert audit_loop(l_doc)["genre"] == "shooter"
+
+    c_doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    c_doc["genre"] = "auto-chess"
+    assert audit_choices(c_doc)["genre"] == "tower-defense"
+
+    e_doc = json.loads((TEMPLATES_DIR / "economy-graph.example.json").read_text(encoding="utf-8"))
+    e_doc["genre"] = "sandbox"
+    assert simulate_economy(e_doc, turns=10, runs=20, seed=42)["genre"] == "survival-crafting"
+
+    p_doc = json.loads((TEMPLATES_DIR / "pacing-timeline.example.json").read_text(encoding="utf-8"))
+    p_doc["genre"] = "battle-royale"
+    assert analyze_pacing(p_doc)["genre"] == "pvp-party"
+
 
 
 

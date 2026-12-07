@@ -1,0 +1,32 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-platformer",
+  "genre": "platformer",
+  "thresholds": {
+    "max_hook_s": 15.0,
+    "relief_ratio_min": 0.15,
+    "relief_ratio_max": 0.28,
+    "max_continuous_high_pressure_s": 90.0,
+    "min_keystone_ratio": 0.35,
+    "min_elegance_ratio": 1.8,
+    "max_inflation_ratio": 4.5
+  },
+  "persona_win_rate_bands": {
+    "novice": [
+      0.1,
+      0.35
+    ],
+    "mid": [
+      0.35,
+      0.65
+    ],
+    "skilled": [
+      0.75,
+      0.96
+    ],
+    "learner": [
+      0.45,
+      0.8
+    ]
+  }
+}

@@ -15,7 +15,7 @@ from .loop_audit import audit_loop
 from .pacing_curve import analyze_pacing, render_pacing_svg
 from .prescribe import build_prescriptions, render_advice_markdown, route_five_repos
 from .report import generate_report
-from .schema import load_config, load_json_or_yaml, load_rules_json
+from .schema import GENRES, load_config, load_json_or_yaml, load_rules_json, normalize_genre
 from .scorer import score_design, synthesize_evidence_from_playtest
 from .self_test import run_self_test
 from .tasks import generate_task_cards
@@ -115,7 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--economy", default=None, help="Optional economy-sim JSON.")
     p_sc.add_argument("--pacing", default=None, help="Optional pacing-curve JSON.")
     p_sc.add_argument("--config", default=None, help="Optional config YAML/JSON.")
-    p_sc.add_argument("--genre", default=None, help="Override genre (action/card-rpg/management/puzzle).")
+    genre_help = (
+        "Target genre ("
+        + "/".join(GENRES)
+        + "; also accepts 60+ aliases like roguelite, metroidvania, fps, deckbuilder, td, survival, vn, moba)."
+    )
+    p_sc.add_argument("--genre", default=None, help="Override genre: " + genre_help)
     p_sc.add_argument("--out", default=None, help="Output JSON path.")
 
     # 7. prescribe
@@ -132,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Auto-synthesize a reference F1-F8 design score from playtest inputs when --design-score is omitted.",
     )
-    p_pr.add_argument("--genre", default=None, help="Target genre (action/card-rpg/management/puzzle).")
+    p_pr.add_argument("--genre", default=None, help=genre_help)
     p_pr.add_argument("--quality-bar", type=float, default=4.0, help="Target quality bar (default 4.0).")
     p_pr.add_argument("--out-dir", dest="out_dir", default=None, help="Output directory for design-prescriptions.json and design-advice.md.")
     p_pr.add_argument("--out", dest="out", default=None, help="Output JSON file or directory path.")
@@ -247,7 +252,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 playtest_metrics=_load_opt(args.from_playtest_metrics),
                 playtest_findings=_load_opt(args.from_playtest_findings),
                 playtest_brief=_load_opt(args.from_playtest_brief),
-                genre=args.genre,
+                genre=normalize_genre(args.genre) if args.genre else None,
                 rules=rules,
             )
             if args.input:
@@ -276,7 +281,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             loaded = _load_opt(opt_p)
             if loaded is not None:
                 audits.append(loaded)
-        res = score_design(ev, audit_reports=audits, config=cfg, genre=args.genre, rules=rules)
+        res = score_design(
+            ev,
+            audit_reports=audits,
+            config=cfg,
+            genre=normalize_genre(args.genre) if args.genre else None,
+            rules=rules,
+        )
         _write_json(res, args.out)
         return 0
 
@@ -290,7 +301,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             design_brief=_load_opt(args.design_brief),
             design_score=_load_opt(args.design_score),
             auto_design_score=bool(args.auto_design_score),
-            genre=args.genre,
+            genre=normalize_genre(args.genre) if args.genre else None,
             quality_bar=args.quality_bar,
             rules=rules,
         )

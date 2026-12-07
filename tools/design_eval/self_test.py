@@ -11,7 +11,16 @@ from .loop_audit import audit_loop
 from .pacing_curve import analyze_pacing, render_pacing_svg
 from .prescribe import build_prescriptions, diagnose_syndromes, render_advice_markdown, route_five_repos
 from .report import generate_report
-from .schema import ALL_DIMS, DESIGN_WEIGHTS, load_rules_json, round_half_up, validate_rules_integrity
+from .schema import (
+    ALL_DIMS,
+    CORE_DESIGN_DIMS,
+    DESIGN_WEIGHTS,
+    GENRES,
+    load_rules_json,
+    normalize_genre,
+    round_half_up,
+    validate_rules_integrity,
+)
 from .scorer import score_design, synthesize_evidence_from_playtest
 from .tasks import render_design_task_card
 
@@ -186,9 +195,42 @@ def run_self_test() -> int:
     rep_evo = generate_report(design_score=s_ai, previous_score=s_hum, prescriptions=pr_res, previous_prescriptions=pr_res)
     assert "跨轮设计演进对比" in rep_evo
 
+    # 9. v1.2 checks: 10 genres + alias normalization + narrative N/A weight renorm + core-dim guard
+    assert len(GENRES) == 10 and CORE_DESIGN_DIMS == ("F1", "F2", "F3", "F5")
+    assert normalize_genre("visual-novel") == "narrative"
+    assert normalize_genre("metroidvania") == "platformer"
+    assert normalize_genre("auto-battler") == "tower-defense"
+    vn_sc = score_design(
+        {
+            "genre": "vn",
+            "calibrated": False,
+            "not_applicable": ["F1"],  # core dim -> must be rejected
+            "dimensions": {d: {"score": 4.0, "evidence": "E2"} for d in ("F1", "F2", "F3", "F4", "F5", "F6")},
+        },
+        rules=rules,
+    )
+    assert vn_sc["genre"] == "narrative" and vn_sc["weighted"]["applicable_weight"] == 80
+    assert vn_sc["weighted"]["complete"] is True and vn_sc["weighted"]["total"] == 4.0
+    assert vn_sc["weighted"]["not_applicable_dims"] == ["F7", "F8"]
+    assert vn_sc["weighted"]["rejected_not_applicable"] == ["F1"]
+    vn_rx = build_prescriptions(
+        playtest_scores={
+            "genre": "vn",
+            "dimensions": {
+                "D1": {"effective_score": 2.8, "evidence_level": "E2"},
+                "D8": {"effective_score": None, "evidence_level": "N/A", "not_applicable": True},
+            },
+        },
+        design_score=vn_sc,
+        genre="vn",
+        rules=rules,
+    )
+    assert "F7" not in {d for it in vn_rx["prescriptions"] for d in it["design_dims"]}
+
     print(
-        "SELF-TEST OK (design_eval v1.1: rules=100%, 6 redlines DR-01..DR-06, "
+        "SELF-TEST OK (design_eval v1.2: rules=100%, 10 genres, 6 redlines DR-01..DR-06, "
         f"ai_cap={s_ai['weighted']['total']}, human={s_hum['weighted']['total']}, "
+        f"vn_renorm={vn_sc['weighted']['total']}/{vn_sc['weighted']['applicable_weight']}, "
         f"prescriptions={len(pr_res['prescriptions'])})"
     )
     return 0

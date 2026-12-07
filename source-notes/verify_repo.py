@@ -37,7 +37,18 @@ CODE_MIRRORS = (
     "unity/PacingEconomyDirector.cs",
 )
 REDLINES = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
-GENRES = ("action", "card-rpg", "management", "puzzle")
+GENRES = (
+    "action",
+    "platformer",
+    "shooter",
+    "card-rpg",
+    "tower-defense",
+    "management",
+    "survival-crafting",
+    "puzzle",
+    "narrative",
+    "pvp-party",
+)
 REPOS = (
     "game-design-guide",
     "game-dev-guide",
