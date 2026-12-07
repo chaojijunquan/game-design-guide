@@ -1,0 +1,323 @@
+{
+  "version": "1.0",
+  "scoring_version": "design-v1.0-fun-first",
+  "title": "Game Design Guide Rules v1.0 (Fun-First System Design)",
+  "dimensions": {
+    "F1": {
+      "name": "核心循环与首 30 秒钩子",
+      "weight": 15,
+      "playtest_dims": ["D1"],
+      "handles_p0": false,
+      "primary_lenses": ["Koster", "Schell"],
+      "description": "原子动词闭环清晰度、30s/3m/30m 同心循环咬合度与开场 15-30 秒首个可感知正反馈钩子。"
+    },
+    "F2": {
+      "name": "模式学习与认知负荷",
+      "weight": 15,
+      "playtest_dims": ["D1", "D4"],
+      "handles_p0": false,
+      "primary_lenses": ["Koster", "Hodent"],
+      "description": "Koster 模式学习坡度、Hodent 30 秒窗口未组块新概念上限（<=3）、做中学四步教学与可预测前摇。"
+    },
+    "F3": {
+      "name": "MDA 情感一致性与规则优雅度",
+      "weight": 10,
+      "playtest_dims": ["D6"],
+      "handles_p0": true,
+      "primary_lenses": ["MDA", "Sylvester", "Schell"],
+      "description": "机制-动态-美学因果对齐、主副乐趣靶心聚焦（<=3）以及规则优雅度（涌现交互/核心规则）。"
+    },
+    "F4": {
+      "name": "有趣决策与风险回报三角",
+      "weight": 15,
+      "playtest_dims": ["D6"],
+      "handles_p0": false,
+      "primary_lenses": ["Sid Meier", "Schell", "Salen-Zimmerman"],
+      "description": "无支配策略、可辨识且可整合的决策代价、风险回报三角性及健康选择熵。"
+    },
+    "F5": {
+      "name": "心流通道与兴趣曲线",
+      "weight": 15,
+      "playtest_dims": ["D5", "D9"],
+      "handles_p0": false,
+      "primary_lenses": ["Csikszentmihalyi", "Schell"],
+      "description": "锯齿加压峰与 15-25% 喘息谷交替、零垃圾等待以及四画像胜率梯度心流走廊。"
+    },
+    "F6": {
+      "name": "模式变奏与防过早看穿",
+      "weight": 10,
+      "playtest_dims": ["D7"],
+      "handles_p0": false,
+      "primary_lenses": ["Koster", "Schell"],
+      "description": "旧机制组合新变奏而非纯换皮加血，防止玩家过早 Grokking 陷入数值海绵枯燥。"
+    },
+    "F7": {
+      "name": "构筑协同与涌现深度",
+      "weight": 10,
+      "playtest_dims": ["D8"],
+      "handles_p0": false,
+      "primary_lenses": ["Sylvester", "Sid Meier"],
+      "description": "质变型 Keystone 升级驱动打法分化、构筑词条图谱连通度与组合涌现。"
+    },
+    "F8": {
+      "name": "内部经济正负反馈与长线动机",
+      "weight": 10,
+      "playtest_dims": ["D10"],
+      "handles_p0": false,
+      "primary_lenses": ["Adams-Dormans", "Schell"],
+      "description": "Machinations 源/池/漏/转换器稳态、正负反馈阻尼防死锁防滚雪球、横向局外目标与重开钩子。"
+    }
+  },
+  "evidence_caps": {
+    "E3": 5.0,
+    "E2": 4.5,
+    "E1": 3.5,
+    "E0": null
+  },
+  "ai_cap": 4.5,
+  "ai_cap_note": "AI 代评与静态/模拟审计最高 4.5 分；仅同轮真人试玩校准（calibrated=true）可解锁 5.0 满分。",
+  "redlines": {
+    "DR-01": {
+      "title": "MDA 自相矛盾",
+      "severity": "P0",
+      "blocking": true,
+      "dimensions": ["F3"],
+      "description": "核心机制与声明的主副 MDA 情感靶心直接对抗，或主副乐趣靶心总数超过 3 项导致体验失焦。"
+    },
+    "DR-02": {
+      "title": "支配策略/假选择",
+      "severity": "P0",
+      "blocking": true,
+      "dimensions": ["F4"],
+      "warn_share": 0.65,
+      "block_share": 0.80,
+      "min_normalized_entropy": 0.70,
+      "description": "单一选项使用率超过 80% 或存在严格劣势选项，导致玩家无需思考即可固定解法。"
+    },
+    "DR-03": {
+      "title": "经济死锁或滚雪球失控",
+      "severity": "P0",
+      "blocking": true,
+      "dimensions": ["F8"],
+      "max_deadlock_rate": 0.15,
+      "max_inflation_ratio": 5.0,
+      "min_deflation_ratio": 0.15,
+      "description": "蒙特卡洛经济模拟出现高死锁率、无限套利环或无负反馈阻尼的指数滚雪球失控。"
+    },
+    "DR-04": {
+      "title": "认知过载文字墙",
+      "severity": "P1",
+      "blocking": false,
+      "dimensions": ["F2"],
+      "max_unchunked_concepts_30s": 3,
+      "max_tutorial_words_per_step": 45,
+      "description": "30 秒窗口内灌输超过 3 个未组块新概念，或用文字墙替代做中学交互教学。"
+    },
+    "DR-05": {
+      "title": "过早 Grokking 数值海绵",
+      "severity": "P1",
+      "blocking": false,
+      "dimensions": ["F6", "F7"],
+      "min_keystone_ratio": 0.30,
+      "max_stat_filler_ratio": 0.70,
+      "min_elegance_ratio": 1.5,
+      "description": "升级与变奏被 +X% 数值填充主导，缺乏改变决策空间的质变机制与模式变奏。"
+    },
+    "DR-06": {
+      "title": "高压无喘息或垃圾等待",
+      "severity": "P1",
+      "blocking": false,
+      "dimensions": ["F5"],
+      "max_hook_s": 15.0,
+      "relief_ratio_min": 0.15,
+      "relief_ratio_max": 0.25,
+      "max_continuous_high_pressure_s": 120.0,
+      "max_dead_wait_ratio": 0.15,
+      "description": "开场首反馈过慢、连续高压超过 120 秒无喘息谷，或空等占比达到 15% 以上。"
+    }
+  },
+  "mda_aesthetics": {
+    "Sensation": {"zh": "感官愉悦", "focus": "视听触觉与即时感官冲击"},
+    "Fantasy": {"zh": "幻想代入", "focus": "角色扮演与世界观沉浸"},
+    "Narrative": {"zh": "叙事戏剧", "focus": "情节推进与戏剧张力"},
+    "Challenge": {"zh": "挑战精通", "focus": "障碍克服与技巧成长"},
+    "Fellowship": {"zh": "社交协作", "focus": "合作对抗与社交联结"},
+    "Discovery": {"zh": "探索发现", "focus": "未知领域、秘密与机制揭示"},
+    "Expression": {"zh": "自我表达", "focus": "构筑风格、外观与创造自由"},
+    "Submission": {"zh": "放松心流", "focus": "低摩擦消遣与冥想式解压"}
+  },
+  "mda_conflict_pairs": [
+    {
+      "pair": ["Submission", "Challenge"],
+      "reason": "高强度硬核惩罚（Challenge）与低摩擦放松消遣（Submission）同为主轴时，若未划分独立模式将造成情绪拉扯。"
+    },
+    {
+      "pair": ["Submission", "Narrative"],
+      "reason": "高压强迫式剧情打断与纯放空解压同为主轴易互相破坏节奏。"
+    }
+  ],
+  "genres": {
+    "action": {
+      "zh": "动作 / 弹幕 / 竞技场生存",
+      "hook_max_s": 15.0,
+      "relief_ratio_band": [0.15, 0.25],
+      "max_continuous_high_pressure_s": 120.0,
+      "choice_cadence_s": [10, 20],
+      "keystone_ratio_min": 0.35,
+      "elegance_ratio_min": 1.5,
+      "economy_inflation_max": 5.0,
+      "common_mda": ["Challenge", "Sensation", "Expression"],
+      "persona_win_rate_bands": {
+        "novice": [0.0, 0.15],
+        "mid": [0.05, 0.30],
+        "skilled": [0.45, 0.85],
+        "learner": [0.25, 0.65]
+      }
+    },
+    "card-rpg": {
+      "zh": "卡牌 / 构筑 / 回合制 RPG",
+      "hook_max_s": 30.0,
+      "relief_ratio_band": [0.15, 0.30],
+      "max_continuous_high_pressure_s": 150.0,
+      "choice_cadence_s": [5, 15],
+      "keystone_ratio_min": 0.40,
+      "elegance_ratio_min": 1.8,
+      "economy_inflation_max": 4.5,
+      "common_mda": ["Challenge", "Expression", "Discovery"],
+      "persona_win_rate_bands": {
+        "novice": [0.05, 0.25],
+        "mid": [0.15, 0.45],
+        "skilled": [0.55, 0.90],
+        "learner": [0.35, 0.70]
+      }
+    },
+    "management": {
+      "zh": "模拟经营 / 策略建造 / 塔防经济",
+      "hook_max_s": 30.0,
+      "relief_ratio_band": [0.15, 0.30],
+      "max_continuous_high_pressure_s": 180.0,
+      "choice_cadence_s": [15, 40],
+      "keystone_ratio_min": 0.30,
+      "elegance_ratio_min": 1.5,
+      "economy_inflation_max": 4.0,
+      "common_mda": ["Expression", "Challenge", "Discovery"],
+      "persona_win_rate_bands": {
+        "novice": [0.20, 0.55],
+        "mid": [0.60, 0.85],
+        "skilled": [0.80, 0.98],
+        "learner": [0.65, 0.90]
+      }
+    },
+    "puzzle": {
+      "zh": "益智解谜 / 网格逻辑",
+      "hook_max_s": 15.0,
+      "relief_ratio_band": [0.15, 0.28],
+      "max_continuous_high_pressure_s": 150.0,
+      "choice_cadence_s": [5, 20],
+      "keystone_ratio_min": 0.45,
+      "elegance_ratio_min": 2.0,
+      "economy_inflation_max": 3.5,
+      "common_mda": ["Discovery", "Challenge", "Submission"],
+      "persona_win_rate_bands": {
+        "novice": [0.40, 0.75],
+        "mid": [0.70, 0.92],
+        "skilled": [0.88, 1.0],
+        "learner": [0.75, 0.95]
+      }
+    }
+  },
+  "five_repo_routing": {
+    "game-design-guide": {
+      "role": "好玩度与系统设计规范（规则、循环、选择、经济、心流、结构性 P0 处方）",
+      "owns_playtest_dims": ["D1", "D4", "D5", "D6", "D7", "D8", "D9", "D10"],
+      "owns_design_dims": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"],
+      "owns_findings": ["P0", "P1-design"],
+      "keywords": ["好玩", "核心循环", "无聊", "单调", "假选择", "支配策略", "构筑", "经济", "滚雪球", "死锁", "心流", "难度曲线", "节奏", "mda", "长线", "重开", "grokking"],
+      "target_skills": ["game-design-brief", "game-design-loop", "game-design-balance", "game-design-review"],
+      "boundary": "负责玩法规则、系统设计与可验证设计处方；不直接承担代码工程重构、帧级打击感调参、HUD 视觉像素布局或试玩采证门禁。"
+    },
+    "game-dev-guide": {
+      "role": "工程架构与生产管线（输入延迟、稳定性、性能、Bug 修复与模块解耦）",
+      "owns_playtest_dims": ["D2", "D12"],
+      "owns_design_dims": [],
+      "owns_findings": ["B", "crash", "perf"],
+      "keywords": ["报错", "崩溃", "帧率", "fps", "内存", "卡顿", "吞键", "输入延迟", "重构", "架构", "bug", "存档损坏", "异常"],
+      "target_skills": ["diagnosing-bugs", "game-architecture"],
+      "boundary": "负责技术稳定性、输入管线与工程代码质量；不替代玩法设计评审。"
+    },
+    "game-hit-feel-guide": {
+      "role": "打击感与视听反馈调优（顿帧、闪白、震屏、击退、分层音效、音画同步）",
+      "owns_playtest_dims": ["D3"],
+      "owns_design_dims": [],
+      "owns_findings": ["hit-feel", "E1", "E2", "E3", "E4", "E5", "E7"],
+      "keywords": ["打击感", "顿帧", "闪白", "震屏", "击退", "打空气", "没重量", "音画同步", "命中反馈", "hitstop"],
+      "target_skills": ["game-hit-feel-brief", "game-hit-feel-add", "game-hit-feel-eval"],
+      "boundary": "负责帧级战斗与交互反馈调优；不重写核心玩法规则或数值经济。"
+    },
+    "game-ui-guide": {
+      "role": "游戏界面与 HUD 规范（安全区、层级、字号对比度、触控热区、焦点闭环）",
+      "owns_playtest_dims": ["D11A.A5"],
+      "owns_design_dims": [],
+      "owns_findings": ["A5", "ui"],
+      "keywords": ["hud", "界面", "字号", "对比度", "安全区", "按钮", "菜单", "表单式", "触控热区", "焦点", "重叠"],
+      "target_skills": ["game-ui-brief", "game-ui-layout", "game-ui-add", "game-ui-eval"],
+      "boundary": "负责界面布局、视觉层级与跨端适配；不修改核心玩法决策或系统经济。"
+    },
+    "game-playtest-guide": {
+      "role": "试玩采证、匿名复评与平台放行门禁（四画像统计、录屏取证、真人校准）",
+      "owns_playtest_dims": ["D11A", "D11B"],
+      "owns_design_dims": [],
+      "owns_findings": ["evidence", "calibration", "gate"],
+      "keywords": ["试玩", "采证", "复测", "放行", "门禁", "真人校准", "盲评", "画像", "wilson", "steam", "美术闸门", "缩略图"],
+      "target_skills": ["game-playtest-brief", "game-playtest-run", "game-playtest-eval", "game-playtest-gate"],
+      "boundary": "负责客观取证、打分复评与发布放行；所有设计改动必须交回本仓做同口径复测闭环。"
+    }
+  },
+  "theory_lenses": {
+    "Koster": {
+      "author": "Raph Koster",
+      "work": "A Theory of Fun for Game Design / Game Grammar",
+      "core_principle": "乐趣源自大脑在安全空间中识别并掌握模式（Pattern Chunking）；规则太乱产生噪声焦虑，完全看穿（Grokking）后乐趣消失。"
+    },
+    "Hodent": {
+      "author": "Celia Hodent",
+      "work": "The Gamer's Brain",
+      "core_principle": "工作记忆 30 秒窗口只能稳定处理 <=3 个未组块新概念；通过做中学（Onboarding by Doing）与清晰示能降低认知摩擦。"
+    },
+    "MDA": {
+      "author": "Robin Hunicke, Marc LeBlanc, Robert Zubek",
+      "work": "MDA: A Formal Approach to Game Design and Game Research (2004)",
+      "core_principle": "设计师造 Mechanics，运行涌现 Dynamics，玩家体验 Aesthetics；设计必须从目标美学反推机制，避免规则与情感自相矛盾。"
+    },
+    "Schell": {
+      "author": "Jesse Schell",
+      "work": "The Art of Game Design: A Book of Lenses",
+      "core_principle": "元素四元组统一，利用风险回报三角性（Triangularity）、锯齿兴趣曲线（Interest Curve）与多透镜交叉排查体验短板。"
+    },
+    "Sylvester": {
+      "author": "Tynan Sylvester",
+      "work": "Designing Games: A Guide to Engineering Experiences",
+      "core_principle": "机制是情绪引擎；追求规则优雅度（Elegance = 涌现深度 / 规则复杂度），用少量深层交互代替冗杂特例。"
+    },
+    "Sid Meier": {
+      "author": "Sid Meier",
+      "work": "Interesting Decisions (GDC)",
+      "core_principle": "游戏是一连串有趣的决策：没有无脑必选项，玩家能预判风险回报并在不同局势下做出不同取舍。"
+    },
+    "Salen-Zimmerman": {
+      "author": "Katie Salen & Eric Zimmerman",
+      "work": "Rules of Play",
+      "core_principle": "有意义的游戏（Meaningful Play）要求每个玩家动作同时满足可辨识（Discernable）与可整合（Integrated）。"
+    },
+    "Csikszentmihalyi": {
+      "author": "Mihaly Csikszentmihalyi",
+      "work": "Flow: The Psychology of Optimal Experience",
+      "core_principle": "挑战强度与玩家技能成长沿对角走廊动态匹配，过难陷入焦虑、过易陷入无聊，并在高压峰后穿插喘息谷恢复专注。"
+    },
+    "Adams-Dormans": {
+      "author": "Ernest Adams & Joris Dormans",
+      "work": "Game Mechanics: Advanced Game Design (Machinations)",
+      "core_principle": "用源/池/漏/转换器与正负反馈回路建模内部经济：正反馈制造爽感与终局加速，负反馈提供阻尼防止死锁与滚雪球失控。"
+    }
+  }
+}

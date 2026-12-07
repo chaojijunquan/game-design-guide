@@ -1,0 +1,20 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-puzzle",
+  "genre": "puzzle",
+  "thresholds": {
+    "max_hook_s": 15.0,
+    "relief_ratio_min": 0.15,
+    "relief_ratio_max": 0.28,
+    "max_continuous_high_pressure_s": 150.0,
+    "min_keystone_ratio": 0.45,
+    "min_elegance_ratio": 2.0,
+    "max_inflation_ratio": 3.5
+  },
+  "persona_win_rate_bands": {
+    "novice": [0.40, 0.75],
+    "mid": [0.70, 0.92],
+    "skilled": [0.88, 1.0],
+    "learner": [0.75, 0.95]
+  }
+}

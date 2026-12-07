@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>游戏设计指南 · 8 组双主题高清信息图</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e1a'/%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%235ce1e6' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='2.8' fill='none' stroke='%23f5cc6a' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%237ef29d'/%3E%3C/svg%3E" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+  body.light { background: #e9edf5; color: #151a2e; }
+  body.dark { background: #07080f; color: #f3f6ff; }
+  #fig {
+    width: 960px; border-radius: 14px; padding: 22px 26px 20px;
+    border: 2px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  .light #fig { --bg: #f6f7fb; --panel: #ffffff; --panel2: #eef1f8; --line: #cbd5e8; --text: #151a2e; --muted: #4b5b78; }
+  .dark #fig { --bg: #0c0e1a; --panel: #151a2e; --panel2: #1d2340; --line: #303a60; --text: #f3f6ff; --muted: #9eb2d4; }
+  .hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 4px; }
+  .title { font-size: 21px; font-weight: 900; margin: 0; color: var(--text); letter-spacing: 0.2px; }
+  .tag { font-size: 13px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: var(--panel2); border: 1.5px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .sub { font-size: 14px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+</style>
+</head>
+<body class="dark">
+<div id="fig"></div>
+<script src="../demo/engine/design_rules_data.js"></script>
+<script>
+(function () {
+  "use strict";
+  const R = window.DESIGN_RULES || {};
+  const ps = new URLSearchParams(window.location.search);
+  const figId = ps.get("fig") || "fig01";
+  const theme = ps.get("theme") === "light" ? "light" : "dark";
+  document.body.className = theme;
+  const isL = theme === "light";
+
+  const C = isL ? {
+    bg: "#f6f7fb", panel: "#ffffff", panel2: "#eef1f8", line: "#cbd5e8", text: "#151a2e", muted: "#4b5b78",
+    ac: "#0b7a94", acBg: "#e1f5fa", pu: "#6441b8", puBg: "#efe9ff", gd: "#9a6300", gdBg: "#fff3d4",
+    ok: "#1c7c41", okBg: "#e2f6ea", er: "#b3203a", erBg: "#ffe6eb", wn: "#c77800", wnBg: "#fff2d1"
+  } : {
+    bg: "#0c0e1a", panel: "#151a2e", panel2: "#1d2340", line: "#303a60", text: "#f3f6ff", muted: "#9eb2d4",
+    ac: "#5ce1e6", acBg: "#122c38", pu: "#b794ff", puBg: "#241b40", gd: "#f5cc6a", gdBg: "#2e2513",
+    ok: "#7ef29d", okBg: "#133022", er: "#ff6b7a", erBg: "#341822", wn: "#ffb454", wnBg: "#322414"
+  };
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const hd = (t, s, tag) => `<div class="hd"><div class="title">${esc(t)}</div><span class="tag">${esc(tag || ("规则 v" + (R.version || "1.0") + " · Fun-First"))}</span></div><div class="sub">${esc(s)}</div>`;
+  const pill = (x, y, w, h, bg, st, txt, col, sz = 12.5, mono = false) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(8, h / 2)}" fill="${bg}" stroke="${st}" stroke-width="1.6"/>`
+    + `<text x="${x + w / 2}" y="${y + h / 2 + 1}" text-anchor="middle" dominant-baseline="middle" fill="${col}" font-size="${sz}" font-weight="800"${mono ? ' class="mono"' : ""}>${esc(txt)}</text>`;
+  const arrow = (x1, y1, x2, y2, col, w = 2.4, dash = "") => {
+    const ang = Math.atan2(y2 - y1, x2 - x1), len = 9;
+    const ax1 = x2 - len * Math.cos(ang - 0.45), ay1 = y2 - len * Math.sin(ang - 0.45);
+    const ax2 = x2 - len * Math.cos(ang + 0.45), ay2 = y2 - len * Math.sin(ang + 0.45);
+    const lx2 = x2 - (len - 2) * Math.cos(ang), ly2 = y2 - (len - 2) * Math.sin(ang);
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${lx2.toFixed(1)}" y2="${ly2.toFixed(1)}" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""} stroke-linecap="round"/>`
+      + `<polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${ax1.toFixed(1)},${ay1.toFixed(1)} ${ax2.toFixed(1)},${ay2.toFixed(1)}" fill="${col}"/>`;
+  };
+  const card = (x, y, w, h, col, bg, title, lines, badge = "") => {
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${C.panel}" stroke="${col}" stroke-width="2.2"/>`;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="34" rx="11" fill="${bg}"/><rect x="${x}" y="${y + 20}" width="${w}" height="14" fill="${bg}"/>`;
+    s += `<text x="${x + 14}" y="${y + 22}" fill="${col}" font-size="14.5" font-weight="900">${esc(title)}</text>`;
+    if (badge) s += `<text x="${x + w - 12}" y="${y + 22}" text-anchor="end" fill="${C.muted}" font-size="11.5" font-weight="700" class="mono">${esc(badge)}</text>`;
+    lines.forEach((ln, i) => {
+      const [txt, isMono, isMuted] = Array.isArray(ln) ? ln : [ln, false, false];
+      s += `<text x="${x + 14}" y="${y + 56 + i * 22}" fill="${isMuted ? C.muted : C.text}" font-size="12.5"${isMono ? ' class="mono"' : ""}>${esc(txt)}</text>`;
+    });
+    return s;
+  };
+
+  const builders = {
+    /* FIG 01: Five-Repo Orthogonal Ecosystem */
+    fig01() {
+      let s = '<svg viewBox="0 0 908 468">';
+      // Center hero: game-design-guide
+      s += `<rect x="284" y="16" width="340" height="224" rx="14" fill="${C.acBg}" stroke="${C.ac}" stroke-width="2.8"/>`;
+      s += `<text x="454" y="46" text-anchor="middle" fill="${C.ac}" font-size="15.5" font-weight="900">游戏设计仓 · game-design-guide（本仓）</text>`;
+      s += `<text x="454" y="68" text-anchor="middle" fill="${C.muted}" font-size="12.5" font-weight="700">好玩度系统设计 · 规则 / 循环 / 决策 / 心流 / 经济</text>`;
+      s += `<rect x="300" y="82" width="308" height="44" rx="8" fill="${C.panel}" stroke="${C.line}" stroke-width="1.5"/>`;
+      s += `<text x="454" y="109" text-anchor="middle" fill="${C.text}" font-size="12.5" font-weight="800">F1–F8 八维评分（AI 硬封顶 4.5）· DR-01..DR-06</text>`;
+      s += `<rect x="300" y="136" width="308" height="42" rx="8" fill="${C.panel}" stroke="${C.line}" stroke-width="1.5"/>`;
+      s += `<text x="454" y="162" text-anchor="middle" fill="${C.text}" font-size="12" class="mono">design-brief / audit / prescribe / eval</text>`;
+      s += `<rect x="300" y="188" width="308" height="38" rx="8" fill="${C.panel}" stroke="${C.line}" stroke-width="1.5"/>`;
+      s += `<text x="454" y="212" text-anchor="middle" fill="${C.muted}" font-size="11.5">承接试玩 D1/D4/D5/D6/D7/D8/D9/D10 与 P0 结构矛盾</text>`;
+
+      // Left top: game-dev-guide
+      s += card(10, 22, 232, 166, C.gd, C.gdBg, "工程架构仓 · dev-guide", [
+        ["承接：D2 操控 / D12 稳定 / B 缺陷", false, false],
+        ["diagnosing-bugs / game-arch", true, false],
+        ["输入缓冲、帧率 P95、报错清零", false, true],
+        ["边界：不替代玩法规则评审", false, true]
+      ], "工程");
+
+      // Right top: game-hit-feel-guide
+      s += card(666, 22, 232, 166, C.er, C.erBg, "打击感仓 · hit-feel-guide", [
+        ["承接：D3 打击反馈 / E1–E8", false, false],
+        ["hit-feel-brief / add / eval", true, false],
+        ["顿帧、闪白、震屏、分层音效", false, true],
+        ["边界：不重写核心规则与经济", false, true]
+      ], "手感");
+
+      // Bottom left: game-ui-guide
+      s += card(10, 274, 268, 174, C.pu, C.puBg, "游戏 UI 仓 · game-ui-guide", [
+        ["承接：D11A·A5 界面层级与可读性", false, false],
+        ["ui-brief / layout / add / eval", true, false],
+        ["HUD 占屏 <=18% · WCAG >=4.5:1", false, true],
+        ["非对称安全区 · 触控热区 >=44px", false, true],
+        ["边界：不改核心决策与系统经济", false, true]
+      ], "界面");
+
+      // Bottom right: game-playtest-guide
+      s += card(622, 274, 276, 174, C.ok, C.okBg, "试玩评测仓 · playtest-guide", [
+        ["承接：D11A/B 采证 · 7 档放行门禁", false, false],
+        ["playtest-brief/run/eval/gate", true, false],
+        ["四画像采样 · 盲评复审 · 真人校准", false, true],
+        ["产出：merged.json / findings.json", false, true],
+        ["闭环：全部改动回传本仓同口径复测", false, true]
+      ], "采证");
+
+      // Center bottom loop banner
+      s += `<rect x="304" y="302" width="300" height="122" rx="12" fill="${C.panel2}" stroke="${C.ac}" stroke-width="2" stroke-dasharray="6,4"/>`;
+      s += `<text x="454" y="330" text-anchor="middle" fill="${C.ac}" font-size="14" font-weight="900">正交分流 · 闭环验证铁律</text>`;
+      s += `<text x="454" y="356" text-anchor="middle" fill="${C.text}" font-size="12.5">1. 设计问题不下放给工程/UI 硬补丁</text>`;
+      s += `<text x="454" y="380" text-anchor="middle" fill="${C.text}" font-size="12.5">2. 处方先跑 30–60 分钟最小灰盒实验</text>`;
+      s += `<text x="454" y="404" text-anchor="middle" fill="${C.ok}" font-size="12.5" font-weight="800">3. 合入后回 playtest-guide 同口径复测</text>`;
+
+      // Arrows
+      s += arrow(284, 98, 244, 98, C.gd);
+      s += arrow(624, 98, 664, 98, C.er);
+      s += arrow(346, 240, 248, 272, C.pu);
+      s += arrow(630, 326, 562, 242, C.ok);
+      s += arrow(592, 242, 660, 272, C.ac);
+      s += arrow(278, 362, 302, 362, C.muted, 2, "4,3");
+      s += arrow(604, 362, 628, 362, C.ok);
+      s += "</svg>";
+      return hd("图 1 · 五仓正交闭环生态（设计 / 开发 / 打击感 / UI / 试玩评测）", "五大指南仓库职责正交、互不越界：所有玩法好玩度根因归属 game-design-guide，整改后回到 game-playtest-guide 复测闭环。", "五仓生态 · 正交路由") + s;
+    },
+
+    /* FIG 02: Koster Pattern Chunking & Flow Corridor */
+    fig02() {
+      let s = '<svg viewBox="0 0 908 430">';
+      const pl = 66, pt = 34, pw = 560, ph = 310;
+      const sx = (t) => pl + (t / 180) * pw, sy = (v) => pt + ph - (v / 100) * ph;
+      s += `<rect x="${pl}" y="${pt}" width="${pw}" height="${ph}" rx="8" fill="${C.panel}" stroke="${C.line}" stroke-width="1.8"/>`;
+      // Zones
+      s += `<polygon points="${sx(0)},${sy(100)} ${sx(180)},${sy(100)} ${sx(180)},${sy(92)} ${sx(0)},${sy(36)}" fill="${C.erBg}"/>`;
+      s += `<polygon points="${sx(0)},${sy(36)} ${sx(180)},${sy(92)} ${sx(180)},${sy(64)} ${sx(0)},${sy(12)}" fill="${C.okBg}"/>`;
+      s += `<polygon points="${sx(0)},${sy(12)} ${sx(180)},${sy(64)} ${sx(180)},${sy(0)} ${sx(0)},${sy(0)}" fill="${C.gdBg}"/>`;
+      // Grid
+      [25, 50, 75].forEach((v) => { s += `<line x1="${pl}" y1="${sy(v)}" x2="${pl + pw}" y2="${sy(v)}" stroke="${C.line}" stroke-dasharray="3,4"/>`; s += `<text x="${pl - 10}" y="${sy(v) + 4}" text-anchor="end" fill="${C.muted}" font-size="11.5" class="mono">${v}</text>`; });
+      [0, 30, 60, 90, 120, 150, 180].forEach((t) => { s += `<text x="${sx(t)}" y="${pt + ph + 20}" text-anchor="middle" fill="${C.muted}" font-size="11.5" class="mono">${t}s</text>`; });
+
+      // 3 curves: overload (red), 4-step flow (cyan), grokking boredom (gold)
+      s += `<path d="M ${sx(0)},${sy(38)} C ${sx(35)},${sy(78)} ${sx(85)},${sy(88)} ${sx(180)},${sy(95)}" fill="none" stroke="${C.er}" stroke-width="3" stroke-dasharray="7,4"/>`;
+      s += `<path d="M ${sx(0)},${sy(22)} L ${sx(30)},${sy(32)} L ${sx(60)},${sy(45)} L ${sx(90)},${sy(56)} L ${sx(120)},${sy(67)} L ${sx(150)},${sy(76)} L ${sx(180)},${sy(84)}" fill="none" stroke="${C.ac}" stroke-width="3.6"/>`;
+      s += `<path d="M ${sx(0)},${sy(22)} Q ${sx(65)},${sy(28)} ${sx(180)},${sy(24)}" fill="none" stroke="${C.gd}" stroke-width="3" stroke-dasharray="5,4"/>`;
+      // 4-step dots
+      [[20, 29, "1 安全引入"], [65, 47, "2 变奏"], [115, 65, "3 测验"], [162, 79, "4 综合"]].forEach(([t, v, lb]) => {
+        s += `<circle cx="${sx(t)}" cy="${sy(v)}" r="6" fill="${C.ok}" stroke="${C.panel}" stroke-width="2"/>`;
+        s += pill(sx(t) - 38, sy(v) - 32, 76, 22, C.panel, C.ok, lb, C.text, 11.5);
+      });
+      s += `<text x="${sx(14)}" y="${sy(91)}" fill="${C.er}" font-size="13" font-weight="900">噪声焦虑区（DR-04：30s 概念 &gt; 3 / 文字墙）</text>`;
+      s += `<text x="${sx(84)}" y="${sy(11)}" fill="${C.gd}" font-size="13" font-weight="900">看穿无聊区（Grokking / DR-05 数值海绵）</text>`;
+      s += `<text x="20" y="${pt + ph / 2}" transform="rotate(-90 20 ${pt + ph / 2})" text-anchor="middle" fill="${C.muted}" font-size="12.5" font-weight="700">模式复杂度 / 挑战强度</text>`;
+      s += `<text x="${pl + pw / 2}" y="${pt + ph + 44}" text-anchor="middle" fill="${C.muted}" font-size="12.5" font-weight="700">游玩时间与玩家模式组块（Pattern Chunking）进程</text>`;
+
+      // Right sidebar cards
+      s += card(648, 34, 250, 146, C.ac, C.acBg, "Hodent 30s 认知预算", [
+        ["工作记忆未组块上限：<= 3 个", false, false],
+        ["单步说明字数红线：<= 45 字", false, false],
+        ["做中学（Onboarding by Doing）", false, true],
+        ["用示能与前摇替代弹窗文字墙", false, true]
+      ], "DR-04");
+      s += card(648, 198, 250, 146, C.ok, C.okBg, "Koster 原子学习闭环", [
+        ["Observe → Decide → Act", true, false],
+        ["→ Feedback → Pattern Update", true, false],
+        ["看穿前投放旧机制组合变奏", false, true],
+        ["严防仅换色加血的数值海绵", false, true]
+      ], "F2 / F6");
+      s += "</svg>";
+      return hd("图 2 · Koster 模式组块与焦虑-心流-无聊走廊", "乐趣产生于大脑识别并组块新模式的过程：过密新概念导致噪声焦虑（DR-04），缺乏变奏导致过早看穿（Grokking / DR-05）。", "Koster · Hodent") + s;
+    },
+
+    /* FIG 03: MDA Bidirectional Chain & Sylvester Elegance Engine */
+    fig03() {
+      let s = '<svg viewBox="0 0 908 424">';
+      // Top arrows: designer vs player
+      s += pill(18, 10, 412, 30, C.acBg, C.ac, "设计师建造方向：Mechanics（规则） → Dynamics → Aesthetics", C.ac, 12.5);
+      s += pill(478, 10, 412, 30, C.gdBg, C.gd, "玩家体验与反推方向：Aesthetics（体验） → Dynamics → Mechanics", C.gd, 12.5);
+
+      s += card(18, 58, 260, 212, C.ac, C.acBg, "M · Mechanics 机制层", [
+        ["原子动词四拍：准备/行动/结果/反馈", false, false],
+        ["规则、数值、资源流与物理约束", false, true],
+        ["例：擦弹自动充能 + 满槽脉冲清屏", false, false],
+        ["红线核查：砍掉与主轴冲突的规则", false, true],
+        ["优雅基数：核心规则数 core_rules", true, true]
+      ], "规则");
+      s += card(324, 58, 260, 212, C.pu, C.puBg, "D · Dynamics 动态层", [
+        ["玩家与系统实时交互涌现的策略行为", false, false],
+        ["例：冒险贴脸擦弹拉怪 vs 安全绕边", false, true],
+        ["Sylvester 情绪引擎：动态驱动情绪", false, false],
+        ["坏动态告警：绕边风筝 / 囤积拖时间", false, true],
+        ["涌现分子：emergent_interactions", true, true]
+      ], "涌现");
+      s += card(630, 58, 260, 212, C.ok, C.okBg, "A · Aesthetics 八类美学", [
+        ["Sensation 感官 · Fantasy 幻想", false, false],
+        ["Narrative 叙事 · Challenge 挑战", false, false],
+        ["Fellowship 社交 · Discovery 探索", false, false],
+        ["Expression 表达 · Submission 放松", false, false],
+        ["硬约束：主副靶心 <= 3 项（DR-01）", false, true]
+      ], "靶心");
+      s += arrow(278, 140, 322, 140, C.ac, 3);
+      s += arrow(584, 140, 628, 140, C.ac, 3);
+      s += arrow(628, 192, 584, 192, C.gd, 3);
+      s += arrow(322, 192, 278, 192, C.gd, 3);
+
+      // Bottom Sylvester Elegance Formula & DR-01 Box
+      s += `<rect x="18" y="290" width="470" height="118" rx="12" fill="${C.panel}" stroke="${C.pu}" stroke-width="2.2"/>`;
+      s += `<text x="36" y="318" fill="${C.pu}" font-size="15" font-weight="900">Sylvester 规则优雅度公式（Rule Elegance）</text>`;
+      s += pill(36, 332, 434, 34, C.puBg, C.pu, "Elegance = Emergent Interactions / Core Rules  >= 1.5", C.text, 13, true);
+      s += `<text x="36" y="388" fill="${C.muted}" font-size="12.5">动作 >= 1.5 · 经营 >= 1.5 · 卡牌 RPG >= 1.8 · 解谜 >= 2.0（少规则多交互）</text>`;
+
+      s += `<rect x="508" y="290" width="382" height="118" rx="12" fill="${C.erBg}" stroke="${C.er}" stroke-width="2.2"/>`;
+      s += `<text x="526" y="318" fill="${C.er}" font-size="15" font-weight="900">P0 阻断红线 · DR-01 MDA 自相矛盾</text>`;
+      s += `<text x="526" y="346" fill="${C.text}" font-size="12.5">• 主副乐趣靶心总数 > 3 项，体验拉扯失焦</text>`;
+      s += `<text x="526" y="370" fill="${C.text}" font-size="12.5">• Challenge 与 Submission 同为主轴且未分模式</text>`;
+      s += `<text x="526" y="394" fill="${C.text}" font-size="12.5">• 核心机制直接惩罚目标美学行为（supports=false）</text>`;
+      s += "</svg>";
+      return hd("图 3 · MDA 双向因果链与 Sylvester 规则优雅度引擎", "好设计从目标美学反推机制；用少量高交互规则涌现丰富动态，严禁机制与目标情感自相矛盾（DR-01）。", "MDA · Sylvester") + s;
+    },
+
+    /* FIG 04: Concentric Loops 30s x 3m x 30m */
+    fig04() {
+      let s = '<svg viewBox="0 0 908 420">';
+      const cx = 236, cy = 212;
+      // Concentric rings
+      s += `<circle cx="${cx}" cy="${cy}" r="188" fill="${C.puBg}" stroke="${C.pu}" stroke-width="3.2"/>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="130" fill="${C.gdBg}" stroke="${C.gd}" stroke-width="3.2"/>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="72" fill="${C.acBg}" stroke="${C.ac}" stroke-width="3.2"/>`;
+      s += `<text x="${cx}" y="${cy - 156}" text-anchor="middle" fill="${C.pu}" font-size="14" font-weight="900">30 分钟 · 宏循环</text>`;
+      s += `<text x="${cx}" y="${cy - 138}" text-anchor="middle" fill="${C.muted}" font-size="11.5">局外横向解锁 / 契约 / 重开动机</text>`;
+      s += `<text x="${cx}" y="${cy - 98}" text-anchor="middle" fill="${C.gd}" font-size="14" font-weight="900">3 分钟 · 中循环</text>`;
+      s += `<text x="${cx}" y="${cy - 80}" text-anchor="middle" fill="${C.muted}" font-size="11.5">波次升级 / 遗物协同 / 精英战</text>`;
+      s += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" fill="${C.ac}" font-size="14.5" font-weight="900">30 秒微循环</text>`;
+      s += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${C.text}" font-size="12">观察 → 决策 → 行动</text>`;
+      s += `<text x="${cx}" y="${cy + 32}" text-anchor="middle" fill="${C.ok}" font-size="12" font-weight="800">→ 即时正反馈钩子</text>`;
+
+      // Right 3 detailed cards + feeds_next arrows
+      s += card(468, 22, 422, 112, C.ac, C.acBg, "微循环（Micro · 5–30 秒）", [
+        ["目标：完成一次核心原子动词（擦弹→脉冲 / 出牌→破防）", false, false],
+        ["奖励：即时爽感反馈 + 经验/充能进度条推进", false, true],
+        ["feeds_next → 攒满升级槽，触发 3 分钟中循环构筑抉择", false, false]
+      ], "F1 钩子 <=15s");
+      s += card(468, 154, 422, 112, C.gd, C.gdBg, "中循环（Meso · 2–5 分钟）", [
+        ["目标：凑齐 2–3 个质变遗物协同并攻克中段精英 / Boss", false, false],
+        ["奖励：打法形态跃迁 + 局外徽章与解锁碎片", false, true],
+        ["feeds_next → 推动 30 分钟宏循环解锁新角色/新流派池", false, false]
+      ], "F6 / F7");
+      s += card(468, 286, 422, 112, C.pu, C.puBg, "宏循环（Macro · 20–40 分钟）", [
+        ["目标：解锁横向新机制/高风险契约，追求下一局新构筑", false, false],
+        ["奖励：策略维度扩张（而非无脑纵向数值碾压）", false, true],
+        ["feeds_next → 结算 Near-Miss 差距条 + 一键 1 秒重开", false, false]
+      ], "F8 长线");
+      s += arrow(308, 212, 466, 78, C.ac, 2.2, "5,3");
+      s += arrow(366, 212, 466, 210, C.gd, 2.2, "5,3");
+      s += arrow(424, 212, 466, 342, C.pu, 2.2, "5,3");
+      s += "</svg>";
+      return hd("图 4 · 30 秒微循环 × 3 分钟中循环 × 30 分钟宏循环咬合架构", "每一层循环必须写明 goal / action / reward / feeds_next，让小齿轮持续驱动大齿轮，防止开场无钩子或中后期断层。", "核心循环 · F1 / F8") + s;
+    },
+
+    /* FIG 05: Sid Meier Triangularity & Build Synergy */
+    fig05() {
+      let s = '<svg viewBox="0 0 908 424">';
+      // Left: Triangularity diagram
+      s += `<rect x="14" y="16" width="424" height="392" rx="12" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/>`;
+      s += `<text x="32" y="44" fill="${C.ac}" font-size="15.5" font-weight="900">Sid Meier 风险回报三角（Triangularity）</text>`;
+      s += `<text x="32" y="66" fill="${C.muted}" font-size="12.5">每个选项必须同时具备：代价/风险 + 收益 + 情境优势</text>`;
+      // Triangle
+      s += `<polygon points="226,102 74,274 378,274" fill="${C.acBg}" stroke="${C.ac}" stroke-width="2.6"/>`;
+      s += pill(146, 86, 160, 32, C.panel, C.gd, "A · 贴脸爆发（高风险）", C.text, 12.5);
+      s += pill(26, 260, 166, 32, C.panel, C.pu, "B · 延时陷阱（依赖走位）", C.text, 12.5);
+      s += pill(260, 260, 166, 32, C.panel, C.ok, "C · 折光护盾（牺牲输出）", C.text, 12.5);
+      s += `<text x="226" y="198" text-anchor="middle" fill="${C.ac}" font-size="13.5" font-weight="900">无绝对最优解</text>`;
+      s += `<text x="226" y="218" text-anchor="middle" fill="${C.text}" font-size="12" class="mono">H_norm = H / log2(N) >= 0.70</text>`;
+      // DR-02 bar
+      s += `<rect x="30" y="312" width="392" height="80" rx="9" fill="${C.erBg}" stroke="${C.er}" stroke-width="1.8"/>`;
+      s += `<text x="46" y="336" fill="${C.er}" font-size="13.5" font-weight="900">DR-02 支配策略硬红线（P0 阻断）</text>`;
+      s += `<text x="46" y="358" fill="${C.text}" font-size="12.5">• 单一选项选取率 &gt; 65% 预警，&gt; 80% 阻断</text>`;
+      s += `<text x="46" y="380" fill="${C.text}" font-size="12.5">• 存在被严格支配（dominated_by）的假选择</text>`;
+
+      // Right: Synergy graph & Keystone ratio
+      s += `<rect x="458" y="16" width="436" height="392" rx="12" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/>`;
+      s += `<text x="476" y="44" fill="${C.pu}" font-size="15.5" font-weight="900">构筑涌现图谱（Keystone 质变 vs 数值填充）</text>`;
+      s += `<text x="476" y="66" fill="${C.muted}" font-size="12.5">质变升级改变决策空间，形成高连通度跨词条联动</text>`;
+      const nds = [
+        [572, 146, "擦弹雷环", "Keystone", C.ac],
+        [756, 146, "冲刺残影雷", "Keystone", C.ac],
+        [572, 250, "折光护盾", "Keystone", C.ac],
+        [756, 250, "超载脉动", "Keystone", C.ac],
+        [664, 198, "冲刺CD-15%", "Utility", C.gd],
+        [840, 200, "+10%伤害", "孤立填充", C.er]
+      ];
+      [[0,1],[0,2],[0,3],[1,3],[1,4],[2,3]].forEach(([a,b]) => {
+        s += `<line x1="${nds[a][0]}" y1="${nds[a][1]}" x2="${nds[b][0]}" y2="${nds[b][1]}" stroke="${C.pu}" stroke-width="2.4"/>`;
+      });
+      nds.forEach(([x,y,lb,sub,col]) => {
+        s += `<rect x="${x - 50}" y="${y - 22}" width="100" height="44" rx="10" fill="${C.panel2}" stroke="${col}" stroke-width="2.2"/>`;
+        s += `<text x="${x}" y="${y - 3}" text-anchor="middle" fill="${C.text}" font-size="12" font-weight="800">${esc(lb)}</text>`;
+        s += `<text x="${x}" y="${y + 13}" text-anchor="middle" fill="${col}" font-size="10.5" font-weight="700">${esc(sub)}</text>`;
+      });
+      // DR-05 summary box
+      s += `<rect x="474" y="312" width="404" height="80" rx="9" fill="${C.wnBg}" stroke="${C.wn}" stroke-width="1.8"/>`;
+      s += `<text x="490" y="336" fill="${C.wn}" font-size="13.5" font-weight="900">DR-05 数值海绵约束（F6 / F7）</text>`;
+      s += `<text x="490" y="358" fill="${C.text}" font-size="12.5">• Keystone 质变占比 &gt;= 35%（卡牌 &gt;= 40%）</text>`;
+      s += `<text x="490" y="380" fill="${C.text}" font-size="12.5">• 纯 +X% 数值填充 &lt;= 70%（建议 &lt;= 40%）；连通 &gt;= 70%</text>`;
+      s += "</svg>";
+      return hd("图 5 · Sid Meier 有趣决策三角与构筑涌现图谱", "用香农归一化熵与支配策略红线守卫每一步决策含金量，用高连通 Keystone 词条替代无聊的 +5% 数值填充。", "Sid Meier · F4 / F7") + s;
+    },
+
+    /* FIG 06: Schell Interest Curve & Pacing */
+    fig06() {
+      let s = '<svg viewBox="0 0 908 424">';
+      const pl = 60, pt = 30, pw = 824, ph = 228;
+      const sx = (t) => pl + (t / 300) * pw, sy = (v) => pt + ph - (v / 100) * ph;
+      s += `<rect x="${pl}" y="${pt}" width="${pw}" height="${ph}" rx="8" fill="${C.panel}" stroke="${C.line}" stroke-width="1.8"/>`;
+      // Relief valleys & boss highlight
+      [[55,70],[125,145],[210,235],[290,300]].forEach(([a,b]) => { s += `<rect x="${sx(a)}" y="${pt}" width="${sx(b)-sx(a)}" height="${ph}" fill="${C.okBg}"/>`; });
+      s += `<rect x="${sx(235)}" y="${pt}" width="${sx(290)-sx(235)}" height="${ph}" fill="${C.gdBg}"/>`;
+      [25, 50, 75].forEach((v) => { s += `<line x1="${pl}" y1="${sy(v)}" x2="${pl + pw}" y2="${sy(v)}" stroke="${C.line}" stroke-dasharray="3,4"/>`; s += `<text x="${pl - 8}" y="${sy(v) + 4}" text-anchor="end" fill="${C.muted}" font-size="11" class="mono">${v}</text>`; });
+      // Sawtooth curve
+      const pts = [[0,26],[8,44],[15,36],[42,58],[55,62],[62,20],[70,22],[105,74],[125,78],[135,22],[145,24],[185,84],[210,88],[222,25],[235,28],[265,92],[290,97],[295,30],[300,34]];
+      s += `<polyline fill="none" stroke="${C.ac}" stroke-width="3.4" points="${pts.map(([t,v]) => `${sx(t).toFixed(1)},${sy(v).toFixed(1)}`).join(" ")}"/>`;
+      // Hook line
+      s += `<line x1="${sx(8)}" y1="${pt}" x2="${sx(8)}" y2="${pt + ph}" stroke="${C.gd}" stroke-width="2" stroke-dasharray="5,3"/>`;
+      s += pill(sx(8) + 6, pt + 10, 128, 24, C.gdBg, C.gd, "开场钩子 8s <= 15s", C.gd, 11.5);
+      s += pill(sx(135) - 48, sy(22) - 34, 96, 22, C.okBg, C.ok, "喘息谷 15–25%", C.ok, 11.5);
+      s += pill(sx(262) - 46, pt + 10, 92, 24, C.erBg, C.er, "终局 Boss 高潮", C.er, 11.5);
+      [0, 60, 120, 180, 240, 300].forEach((t) => { s += `<text x="${sx(t)}" y="${pt + ph + 18}" text-anchor="middle" fill="${C.muted}" font-size="11.5" class="mono">${t}s</text>`; });
+
+      // Bottom: 4-persona win-rate bands & DR-06 summary
+      s += card(14, 290, 444, 122, C.ok, C.okBg, "动作类四画像心流胜率目标带（单调递增）", [
+        ["新手 novice：0%–15%   |   中档 mid：5%–30%", true, false],
+        ["学习者 learner：25%–65%   |   高手 skilled：45%–85%", true, false],
+        ["严禁倒挂（novice > skilled 或 mid > skilled）", false, true]
+      ], "Csikszentmihalyi");
+      s += card(474, 290, 420, 122, C.er, C.erBg, "DR-06 节奏红线（高压无喘息 / 垃圾等待）", [
+        ["• 开场首正反馈 > 15s（动作/解谜）或 > 30s（卡牌/经营）", false, false],
+        ["• 连续高压 > 120s 无喘息谷，或喘息谷占比 < 15%", false, false],
+        ["• 空等 dead_wait >= 15%（须压缩空档或注入微交互）", false, false]
+      ], "DR-06");
+      s += "</svg>";
+      return hd("图 6 · Schell 锯齿兴趣曲线与加压 / 喘息节拍", "用开场钩子建立首 15 秒正反馈，以「加压峰 + 15–25% 喘息谷」锯齿推高张力，并以四画像胜率梯度检验心流通道。", "Schell · F5 / DR-06") + s;
+    },
+
+    /* FIG 07: Machinations Economy & Feedback Loops */
+    fig07() {
+      let s = '<svg viewBox="0 0 908 424">';
+      // Top diagram: Machinations primitives
+      s += `<rect x="14" y="14" width="880" height="236" rx="12" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/>`;
+      s += `<text x="32" y="40" fill="${C.ac}" font-size="15" font-weight="900">Machinations 内部经济拓扑（源 / 池 / 转换器 / 漏 × 正负反馈边）</text>`;
+
+      // Source
+      s += `<polygon points="74,98 110,162 38,162" fill="${C.okBg}" stroke="${C.ok}" stroke-width="2.6"/>`;
+      s += `<text x="74" y="184" text-anchor="middle" fill="${C.text}" font-size="13" font-weight="800">Source 源</text>`;
+      s += `<text x="74" y="202" text-anchor="middle" fill="${C.muted}" font-size="11.5">波次产出 +32/T</text>`;
+
+      // Pool 1: Gold
+      s += `<circle cx="256" cy="134" r="42" fill="${C.gdBg}" stroke="${C.gd}" stroke-width="2.8"/>`;
+      s += `<text x="256" y="130" text-anchor="middle" fill="${C.gd}" font-size="14" font-weight="900">Gold 池</text>`;
+      s += `<text x="256" y="148" text-anchor="middle" fill="${C.text}" font-size="11.5" class="mono">init=50</text>`;
+
+      // Converter
+      s += `<polygon points="448,96 490,134 448,172 406,134" fill="${C.puBg}" stroke="${C.pu}" stroke-width="2.6"/>`;
+      s += `<text x="448" y="138" text-anchor="middle" fill="${C.pu}" font-size="12" font-weight="900">转换器</text>`;
+      s += `<text x="448" y="192" text-anchor="middle" fill="${C.muted}" font-size="11.5">15 Gold → 5 Energy</text>`;
+
+      // Pool 2: Energy (critical)
+      s += `<circle cx="640" cy="134" r="42" fill="${C.acBg}" stroke="${C.ac}" stroke-width="2.8"/>`;
+      s += `<text x="640" y="130" text-anchor="middle" fill="${C.ac}" font-size="14" font-weight="900">Energy 池</text>`;
+      s += `<text x="640" y="148" text-anchor="middle" fill="${C.text}" font-size="11.5" class="mono">critical</text>`;
+
+      // Drain
+      s += `<polygon points="824,162 860,98 788,98" fill="${C.erBg}" stroke="${C.er}" stroke-width="2.6"/>`;
+      s += `<text x="824" y="184" text-anchor="middle" fill="${C.text}" font-size="13" font-weight="800">Drain 漏</text>`;
+      s += `<text x="824" y="202" text-anchor="middle" fill="${C.muted}" font-size="11.5">商店税 / 脉冲消耗</text>`;
+
+      // Resource flow arrows
+      s += arrow(112, 134, 212, 134, C.ok, 2.8);
+      s += arrow(298, 134, 404, 134, C.gd, 2.8);
+      s += arrow(492, 134, 596, 134, C.pu, 2.8);
+      s += arrow(682, 134, 786, 134, C.er, 2.8);
+
+      // Negative feedback arc (damping)
+      s += `<path d="M 256,90 C 330,44 740,44 816,94" fill="none" stroke="${C.ok}" stroke-width="2.4" stroke-dasharray="6,4"/>`;
+      s += pill(452, 46, 212, 24, C.okBg, C.ok, "负反馈阻尼：存量高 → 消耗税递增", C.ok, 11.5);
+      // Positive feedback arc (snowball warning) cleanly routing below text
+      s += `<path d="M 244,178 C 228,220 164,226 112,162" fill="none" stroke="${C.er}" stroke-width="2.4" stroke-dasharray="4,4"/>`;
+      s += pill(150, 214, 206, 24, C.erBg, C.er, "无阻尼正反馈：滚雪球通胀崩盘", C.er, 11.5);
+
+      // Bottom comparison cards
+      s += card(14, 268, 430, 140, C.er, C.erBg, "失控反例：触发 DR-03（P0 阻断）", [
+        ["• 经济死锁率 > 15%（关键行动池连续耗尽）", false, false],
+        ["• 无负反馈阻尼导致通胀比 > 5.0x（经营 > 4.0x）", false, false],
+        ["• 转换器形成净倍率 > 1.0x 的正收益套利环", false, false],
+        ["后果：前 10 分钟分胜负，中后期彻底失衡", false, true]
+      ], "DR-03 阻断");
+      s += card(464, 268, 430, 140, C.ok, C.okBg, "稳态正例：200 局确定性蒙特卡洛验绿", [
+        ["• 递增消耗漏（重随/税收）将通胀压制在 <= 5.0x", false, false],
+        ["• 低存量保底负反馈边将经济死锁率压至 <= 5%", false, false],
+        ["• 正反馈保留局内变强爽感，负反馈守住收敛稳态", false, false],
+        ["• 同种子复跑 p10/p50/p90 分位带 100% 可复现", false, true]
+      ], "economy-sim");
+      s += "</svg>";
+      return hd("图 7 · Machinations 内部经济与正负反馈回路", "正反馈制造变强爽感与终局加速，负反馈提供阻尼防止滚雪球通胀与资源死锁；通过 200 局确定性蒙特卡洛前置排雷。", "Adams-Dormans · F8 / DR-03") + s;
+    },
+
+    /* FIG 08: Playtest D1-D12 to F1-F8 Prescription Bridge */
+    fig08() {
+      let s = '<svg viewBox="0 0 908 432">';
+      // Column 1: Playtest inputs
+      s += card(14, 20, 224, 322, C.ok, C.okBg, "1 · 试玩仓证据输入", [
+        ["merged.json", true, false],
+        ["D1–D12 十三维实评与扣分", false, true],
+        ["metrics.json", true, false],
+        ["首反馈 / 死因 / 支配策略", false, true],
+        ["findings.json", true, false],
+        ["P0/P1 缺陷 + L 亮点保护", false, true],
+        ["video-score.json", true, false],
+        ["60fps E1–E8 逐帧取证", false, true],
+        ["质量基准线默认 4.0", false, false]
+      ], "playtest");
+
+      // Column 2: Mapping Engine
+      s += `<rect x="274" y="20" width="332" height="322" rx="12" fill="${C.acBg}" stroke="${C.ac}" stroke-width="2.4"/>`;
+      s += `<text x="440" y="48" text-anchor="middle" fill="${C.ac}" font-size="15.5" font-weight="900">2 · 诊断映射 &amp; 理论透镜引擎</text>`;
+      const rows = [
+        ["D1 钩子", "F1 核心循环", C.ac],
+        ["D1 / D4", "F2 认知负荷与前摇", C.ac],
+        ["D6 策略", "F3 MDA · F4 有趣决策", C.pu],
+        ["D5 / D9", "F5 心流与兴趣曲线", C.gd],
+        ["D7 / D8", "F6 模式变奏 · F7 协同", C.pu],
+        ["D10 长线", "F8 Machinations 经济", C.ok],
+        ["D3 / A5 / D12", "正交分流至其余 3 仓", C.er]
+      ];
+      rows.forEach(([l, r, col], i) => {
+        const y = 66 + i * 37;
+        s += pill(290, y, 110, 28, C.panel, C.line, l, C.text, 11.5, true);
+        s += arrow(402, y + 14, 428, y + 14, col, 2);
+        s += pill(430, y, 162, 28, C.panel, col, r, C.text, 11.5);
+      });
+
+      // Column 3: Prescriptions & Loopback
+      s += card(642, 20, 252, 322, C.pu, C.puBg, "3 · 设计处方与五仓派单", [
+        ["design-prescriptions.json", true, false],
+        ["design-advice.md", true, false],
+        ["• 优先级 P0 → P1 排序队列", false, false],
+        ["• 理论透镜引证 + 机制改法", false, true],
+        ["• 数值起步带 + 副作用护栏", false, true],
+        ["• 30–60 分钟最小灰盒实验", false, false],
+        ["• 锁定保护全部 L 亮点", false, true],
+        ["• AI 评定硬封顶 4.5 分", false, false],
+        ["  须同轮真人校准解锁 5.0", false, true]
+      ], "prescribe");
+
+      s += arrow(238, 176, 272, 176, C.ok, 2.8);
+      s += arrow(606, 176, 640, 176, C.ac, 2.8);
+
+      // Bottom loopback bar
+      s += `<rect x="14" y="362" width="880" height="54" rx="10" fill="${C.panel}" stroke="${C.ok}" stroke-width="2"/>`;
+      s += `<text x="454" y="385" text-anchor="middle" fill="${C.ok}" font-size="13.5" font-weight="900">闭环验证：最小灰盒实验通过 → 合入正式分支 → 回传 game-playtest-guide 同口径复测</text>`;
+      s += `<text x="454" y="405" text-anchor="middle" fill="${C.muted}" font-size="12" class="mono">python -B tools/design_eval_cli.py prescribe --playtest-scores merged.json --playtest-metrics metrics.json</text>`;
+      s += "</svg>";
+      return hd("图 8 · 从试玩评测（D1–D12）到设计处方（F1–F8）桥接流水线", "把试玩仓发现的低分维度、遥测异常与结构性 P0 翻译成带理论透镜、起步数值带与最小灰盒实验的施工处方。", "跨仓桥接 · prescribe") + s;
+    }
+  };
+
+  const fn = builders[figId] || builders.fig01;
+  document.getElementById("fig").innerHTML = fn();
+  window.FIG_READY = true;
+})();
+</script>
+</body>
+</html>

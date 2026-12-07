@@ -1,0 +1,308 @@
+"""Core schema constants, single-source rules loader, YAML/JSON loader, and rounding utilities.
+
+Aligned 100% with `data/design-rules.v1.0.json`. Pure Python 3.9+ standard library.
+"""
+
+from __future__ import annotations
+
+import copy
+from decimal import Decimal, ROUND_HALF_UP
+import json
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
+
+PathLike = Union[str, Path]
+
+RULES_VERSION: str = "1.0"
+SCORING_VERSION: str = "design-v1.0-fun-first"
+
+DESIGN_WEIGHTS: Dict[str, int] = {
+    "F1": 15,
+    "F2": 15,
+    "F3": 10,
+    "F4": 15,
+    "F5": 15,
+    "F6": 10,
+    "F7": 10,
+    "F8": 10,
+}
+
+ALL_DIMS: Tuple[str, ...] = ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8")
+
+EVIDENCE_CAPS: Dict[str, Optional[float]] = {
+    "E3": 5.0,
+    "E2": 4.5,
+    "E1": 3.5,
+    "E0": None,
+}
+
+AI_CAP: float = 4.5
+
+REDLINE_IDS: Tuple[str, ...] = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
+
+GENRES: Tuple[str, ...] = ("action", "card-rpg", "management", "puzzle")
+
+MDA_AESTHETICS: Tuple[str, ...] = (
+    "Sensation",
+    "Fantasy",
+    "Narrative",
+    "Challenge",
+    "Fellowship",
+    "Discovery",
+    "Expression",
+    "Submission",
+)
+
+STATUS_ENUM: Tuple[str, ...] = ("pass", "fail", "untested", "warning", "not_applicable")
+
+DEFAULT_RULES_PATH: Path = (
+    Path(__file__).resolve().parents[2] / "data" / "design-rules.v1.0.json"
+)
+
+
+def round_half_up(value: Optional[float], digits: int = 2) -> Optional[float]:
+    """Snap to 6 decimals first, then round half-up to `digits` decimal places."""
+    if value is None:
+        return None
+    snapped = round(float(value), 6)
+    dec = Decimal(f"{snapped:.6f}")
+    quant = Decimal("1") if digits <= 0 else Decimal("1." + "0" * digits)
+    return float(dec.quantize(quant, rounding=ROUND_HALF_UP))
+
+
+def as_float(val: Any) -> Optional[float]:
+    """Safely coerce a non-boolean scalar to float, else None."""
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def combine_statuses(statuses: Iterable[str]) -> str:
+    """Resolve overall status with priority: fail > untested > warning > pass."""
+    seen: Set[str] = set()
+    for st in statuses:
+        if st not in STATUS_ENUM:
+            raise ValueError(f"Unknown status value: {st!r}")
+        seen.add(st)
+    if "fail" in seen:
+        return "fail"
+    if "untested" in seen:
+        return "untested"
+    if "warning" in seen:
+        return "warning"
+    return "pass"
+
+
+def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> Dict[str, Any]:
+    """Recursively merge two mappings; override wins on non-mapping values."""
+    merged: Dict[str, Any] = copy.deepcopy(dict(base))
+    for key, val in override.items():
+        if key in merged and isinstance(merged[key], dict) and isinstance(val, Mapping):
+            merged[key] = deep_merge(merged[key], val)
+        else:
+            merged[key] = copy.deepcopy(val)
+    return merged
+
+
+def load_rules_json(path: Optional[PathLike] = None) -> Dict[str, Any]:
+    """Load the single-source-of-truth `data/design-rules.v1.0.json`."""
+    target = Path(path) if path is not None else DEFAULT_RULES_PATH
+    with target.open("r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError(f"Rules file must contain a JSON object: {target}")
+    return data
+
+
+def validate_rules_integrity(rules: Mapping[str, Any]) -> None:
+    """Validate structural invariants of the rules JSON."""
+    dims = rules.get("dimensions")
+    if not isinstance(dims, Mapping):
+        raise ValueError("rules.dimensions must be an object")
+    missing = [d for d in ALL_DIMS if d not in dims]
+    if missing:
+        raise ValueError(f"rules.dimensions missing: {missing}")
+    weight_sum = sum(int(dims[d]["weight"]) for d in ALL_DIMS)
+    if weight_sum != 100:
+        raise ValueError(f"F1..F8 weights must sum to 100, got {weight_sum}")
+    redlines = rules.get("redlines")
+    if not isinstance(redlines, Mapping) or any(r not in redlines for r in REDLINE_IDS):
+        raise ValueError("rules.redlines must define DR-01..DR-06")
+    if rules.get("scoring_version") != SCORING_VERSION:
+        raise ValueError(f"Unexpected scoring_version: {rules.get('scoring_version')!r}")
+
+
+def _parse_scalar(raw: str) -> Any:
+    text = raw.strip()
+    if not text or text in ("null", "Null", "NULL", "~"):
+        return None
+    if text in ("true", "True", "TRUE"):
+        return True
+    if text in ("false", "False", "FALSE"):
+        return False
+    if (text.startswith('"') and text.endswith('"')) or (
+        text.startswith("'") and text.endswith("'")
+    ):
+        if text.startswith('"'):
+            try:
+                return json.loads(text)
+            except json.JSONDecodeError:
+                return text[1:-1]
+        return text[1:-1].replace("''", "'")
+    if (text.startswith("[") and text.endswith("]")) or (
+        text.startswith("{") and text.endswith("}")
+    ):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    return text
+
+
+def _strip_yaml_comment(line: str) -> str:
+    in_single = False
+    in_double = False
+    escaped = False
+    for idx, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\" and in_double:
+            escaped = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if idx == 0 or line[idx - 1].isspace():
+                return line[:idx]
+    return line
+
+
+def _parse_simple_yaml(text: str) -> Any:
+    """Minimal pure-stdlib parser for simple block-style YAML fallback."""
+    tokens: List[Tuple[int, str]] = []
+    for raw_line in text.splitlines():
+        cleaned = _strip_yaml_comment(raw_line).rstrip()
+        stripped = cleaned.strip()
+        if not stripped or stripped in ("---", "..."):
+            continue
+        indent = len(cleaned) - len(cleaned.lstrip(" "))
+        tokens.append((indent, stripped))
+    if not tokens:
+        return {}
+
+    def parse_block(index: int, min_indent: int) -> Tuple[Any, int]:
+        indent, content = tokens[index]
+        if content.startswith("- ") or content == "-":
+            items: List[Any] = []
+            while index < len(tokens):
+                c_ind, c_txt = tokens[index]
+                if c_ind < min_indent or c_ind != indent:
+                    break
+                if not (c_txt.startswith("- ") or c_txt == "-"):
+                    break
+                rest = c_txt[1:].strip()
+                index += 1
+                if not rest:
+                    if index < len(tokens) and tokens[index][0] > c_ind:
+                        val, index = parse_block(index, tokens[index][0])
+                        items.append(val)
+                    else:
+                        items.append(None)
+                else:
+                    items.append(_parse_scalar(rest))
+            return items, index
+
+        mapping: Dict[str, Any] = {}
+        while index < len(tokens):
+            c_ind, c_txt = tokens[index]
+            if c_ind < min_indent or c_ind != indent:
+                break
+            if ":" not in c_txt:
+                break
+            key_part, _, val_part = c_txt.partition(":")
+            key = str(_parse_scalar(key_part.strip()))
+            rest = val_part.strip()
+            index += 1
+            if rest:
+                mapping[key] = _parse_scalar(rest)
+            elif index < len(tokens) and tokens[index][0] > c_ind:
+                val, index = parse_block(index, tokens[index][0])
+                mapping[key] = val
+            else:
+                mapping[key] = None
+        return mapping, index
+
+    parsed, _ = parse_block(0, tokens[0][0])
+    return parsed
+
+
+def load_json_or_yaml(path: PathLike) -> Any:
+    """Load a JSON or JSON-compatible/simple YAML file using pure stdlib."""
+    p = Path(path)
+    raw = p.read_text(encoding="utf-8")
+    if not raw.strip():
+        return {}
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return _parse_simple_yaml(raw)
+
+
+def load_config(path: PathLike, _seen: Optional[Set[Path]] = None) -> Dict[str, Any]:
+    """Load a config YAML/JSON file with recursive `extends` deep-merge."""
+    p = Path(path).resolve()
+    seen = set(_seen) if _seen else set()
+    if p in seen:
+        raise ValueError(f"Circular config extends detected: {p}")
+    seen.add(p)
+    doc = load_json_or_yaml(p)
+    if not isinstance(doc, Mapping):
+        raise ValueError(f"Config file must contain an object: {p}")
+    result = copy.deepcopy(dict(doc))
+    parent_ref = result.pop("extends", None)
+    if isinstance(parent_ref, str) and parent_ref.strip():
+        parent_path = (p.parent / parent_ref).resolve()
+        parent_cfg = load_config(parent_path, seen)
+        return deep_merge(parent_cfg, result)
+    return result
+
+
+def make_redline(
+    code: str,
+    detail: str,
+    rules: Optional[Mapping[str, Any]] = None,
+    *,
+    blocking_override: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Construct a standardized redline dictionary from single-source rules."""
+    r = rules or load_rules_json()
+    spec = (r.get("redlines") or {}).get(code, {})
+    blocking = bool(spec.get("blocking", False)) if blocking_override is None else bool(blocking_override)
+    return {
+        "code": code,
+        "title": str(spec.get("title") or code),
+        "severity": str(spec.get("severity") or ("P0" if blocking else "P1")),
+        "blocking": blocking,
+        "dimensions": list(spec.get("dimensions") or []),
+        "detail": detail,
+    }
+
+
+def normalize_genre(genre: Optional[str]) -> str:
+    """Normalize a genre string into one of the 4 supported baselines."""
+    g = str(genre or "action").strip().lower()
+    return g if g in GENRES else "action"

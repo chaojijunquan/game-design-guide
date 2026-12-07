@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>游戏设计指南 · 6 组确定性动态演示场景</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e1a'/%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%235ce1e6' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='2.8' fill='none' stroke='%23f5cc6a' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%237ef29d'/%3E%3C/svg%3E" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: #07080f; color: #f3f6ff; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+  #stage { display: block; border-radius: 10px; border: 2px solid #303a60; background: #0c0e1a; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="960" height="560"></canvas>
+<script src="../demo/engine/design_rules_data.js"></script>
+<script src="../demo/engine/design_sim.js"></script>
+<script>
+(function () {
+  "use strict";
+  const SIM = window.DesignSim;
+  const RULES = window.DESIGN_RULES || {};
+  const ps = new URLSearchParams(window.location.search);
+  const sceneId = ps.get("scene") || "hero";
+  const isHero = sceneId === "hero";
+  const W = isHero ? 1160 : 960;
+  const H = isHero ? 640 : 560;
+  const TOTAL = isHero ? 120 : 90;
+
+  const cv = document.getElementById("stage");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+
+  const P = {
+    bg: "#0c0e1a", pn: "#151a2e", pn2: "#1d2340", ln: "#303a60", tx: "#f3f6ff", mu: "#9eb2d4",
+    ac: "#5ce1e6", pu: "#b794ff", gd: "#f5cc6a", ok: "#7ef29d", er: "#ff6b7a", wn: "#ffb454",
+    fl: "rgba(126,242,157,0.16)", af: "rgba(255,107,122,0.18)", bf: "rgba(245,204,106,0.15)", df: "rgba(92,225,230,0.22)"
+  };
+  const F = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+  const M = 'ui-monospace, "Cascadia Mono", Consolas, monospace';
+
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const ease = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
+
+  function txt(s, x, y, col, font, al = "left") {
+    c.fillStyle = col; c.font = font; c.textAlign = al; c.fillText(s, x, y);
+  }
+  function pill(x, y, w, h, bg, st, label, col, sz = 13) {
+    c.fillStyle = bg; c.strokeStyle = st; c.lineWidth = 2;
+    c.beginPath(); c.roundRect(x, y, w, h, Math.min(8, h / 2)); c.fill(); c.stroke();
+    txt(label, x + w / 2, y + h / 2 + 5, col, `800 ${sz}px ${F}`, "center");
+  }
+  function header(title, sub, badge, badgeCol, f) {
+    c.fillStyle = P.bg; c.fillRect(0, 0, W, H);
+    c.fillStyle = P.pn; c.fillRect(0, 0, W, 72);
+    c.strokeStyle = P.ln; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 72); c.lineTo(W, 72); c.stroke();
+    txt(title, 26, 32, P.tx, `900 20px ${F}`);
+    txt(sub, 26, 56, P.mu, `500 13px ${F}`);
+    pill(W - 216, 18, 190, 34, P.pn2, badgeCol, badge, badgeCol, 13);
+    // Deterministic progress bar at very bottom
+    c.fillStyle = P.pn2; c.fillRect(0, H - 6, W, 6);
+    c.fillStyle = P.ac; c.fillRect(0, H - 6, W * ((f + 1) / TOTAL), 6);
+  }
+  function strokePath(pts, col, lw = 3, dash = []) {
+    if (!pts.length) return;
+    c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash); c.stroke(); c.setLineDash([]);
+  }
+
+  /* Precomputed deterministic economy runs */
+  function ecoRun(posGain, negGain) {
+    const fbs = [];
+    if (posGain > 0) fbs.push({ id: "p", source_pool: "gold", target_node: "b", polarity: "positive", gain: posGain, threshold: 40 });
+    if (negGain > 0) fbs.push({ id: "n", source_pool: "gold", target_node: "s", polarity: "negative", gain: negGain, threshold: 70 });
+    return SIM.simulateEconomy({
+      genre: "action", seed: 42, turns: 30, runs: 200,
+      pools: [{ id: "gold", initial: 50, min: 0, max: 600 }, { id: "energy", initial: 40, min: 0, max: 120, critical_for_action: true }],
+      sources: [{ id: "b", to: "gold", rate: 34, variance: 5 }, { id: "g", to: "energy", rate: 16, variance: 3 }],
+      drains: [{ id: "s", from: "gold", rate: 9, variance: 3 }, { id: "u", from: "energy", rate: 17, variance: 3, required: true }],
+      converters: [{ id: "c", from: "gold", to: "energy", cost: 15, output: 5, rate_limit: 1 }],
+      feedback_edges: fbs
+    }, { runs: 200, turns: 30, seed: 42 }, RULES);
+  }
+  const ECO_SNOW = ecoRun(0.14, 0.0);
+  const ECO_BAL = ecoRun(0.0, 0.14);
+
+  const scenes = {
+    /* GIF 00: Hero 6-tab showcase */
+    hero(f) {
+      const tabIdx = Math.floor(f / 20) % 6;
+      const localT = (f % 20) / 19;
+      const tabNames = [
+        "1 模式学习与组块走廊", "2 MDA 靶心 & 同心循环", "3 Sid Meier 决策熵",
+        "4 Schell 锯齿兴趣曲线", "5 Machinations 经济模拟", "6 试玩评测 → 设计处方"
+      ];
+      header("游戏设计交互实验室 · 6 页签离线工作台全景", "100% 零外网依赖 · 双击 file:// 即玩 · Koster / MDA / Sid Meier / Schell / Machinations / 跨仓桥接", `页签 ${tabIdx + 1} / 6`, P.ac, f);
+      // Tab strip
+      tabNames.forEach((nm, i) => {
+        const tw = 178, x = 22 + i * 186, act = i === tabIdx;
+        pill(x, 86, tw, 34, act ? P.pn2 : P.pn, act ? P.ac : P.ln, nm, act ? P.ac : P.mu, 12);
+      });
+      // Main visual stage card
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.lineWidth = 2;
+      c.beginPath(); c.roundRect(22, 134, 786, 480, 12); c.fill(); c.stroke();
+      // Right verdict card
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.lineWidth = 2;
+      c.beginPath(); c.roundRect(824, 134, 314, 480, 12); c.fill(); c.stroke();
+      txt("实时理论诊断 & 红线门禁", 844, 168, P.ac, `900 15px ${F}`);
+
+      const ox = 46, oy = 176, ow = 738, oh = 390;
+      if (tabIdx === 0) {
+        const res = SIM.simulateKosterCorridor({ conceptsPer30s: lerp(5.0, 2.0, ease(localT)), twistIntervalS: 50, tutorialWords: lerp(80, 18, ease(localT)), interactive: localT > 0.35, fourSteps: 4 }, RULES);
+        txt("Koster 组块走廊：从「噪声过载 DR-04」收敛至「四步心流」", ox, 164, P.tx, `800 15px ${F}`);
+        const sx = (t) => ox + 20 + (t / 180) * (ow - 40), sy = (v) => oy + oh - 30 - (v / 100) * (oh - 50);
+        c.beginPath(); res.points.forEach((p, i) => (i ? c.lineTo(sx(p.t), sy(p.hi)) : c.moveTo(sx(p.t), sy(p.hi))));
+        for (let i = res.points.length - 1; i >= 0; i--) c.lineTo(sx(res.points[i].t), sy(res.points[i].lo));
+        c.closePath(); c.fillStyle = P.fl; c.fill();
+        strokePath(res.points.map((p) => [sx(p.t), sy(p.skill)]), P.ok, 2.5, [6, 4]);
+        strokePath(res.points.map((p) => [sx(p.t), sy(p.challenge)]), localT < 0.45 ? P.er : P.ac, 3.6);
+        pill(844, 196, 274, 44, P.pn2, localT < 0.45 ? P.er : P.ok, localT < 0.45 ? "DR-04 认知过载（>3 概念）" : "四步心流走廊 · 健康通过", localT < 0.45 ? P.er : P.ok, 13);
+        txt(`心流占比：${Math.round(res.flow_ratio * 100)}%`, 844, 286, P.tx, `800 22px ${M}`);
+        txt(`噪声焦虑：${Math.round(res.anxiety_ratio * 100)}%`, 844, 326, P.mu, `700 15px ${F}`);
+      } else if (tabIdx === 1) {
+        txt("MDA 双向因果链 & 30s/3m/30m 同心循环", ox, 164, P.tx, `800 15px ${F}`);
+        const cx = 560, cy = 376, ang = localT * Math.PI * 2;
+        [{ r: 150, col: P.pu, l: "30m 宏循环" }, { r: 102, col: P.gd, l: "3m 中循环" }, { r: 54, col: P.ac, l: "30s 微循环" }].forEach((rg, idx) => {
+          c.beginPath(); c.arc(cx, cy, rg.r, 0, Math.PI * 2); c.strokeStyle = rg.col; c.lineWidth = 4; c.stroke();
+          const px = cx + Math.cos(ang * (idx + 1) * 0.5) * rg.r, py = cy + Math.sin(ang * (idx + 1) * 0.5) * rg.r;
+          c.fillStyle = rg.col; c.beginPath(); c.arc(px, py, 7, 0, Math.PI * 2); c.fill();
+        });
+        ["M 机制层：擦弹充能", "D 动态层：贴脸反击", "A 美学靶心：Challenge + Sensation"].forEach((s, i) => {
+          pill(ox, 232 + i * 92, 310, 56, P.pn2, [P.ac, P.pu, P.ok][i], s, P.tx, 13.5);
+        });
+        pill(844, 196, 274, 44, P.pn2, P.ok, "优雅度 2.25 >= 1.5 · 0 矛盾", P.ok, 13);
+        txt("主副靶心：3 / 3", 844, 286, P.tx, `800 22px ${M}`);
+      } else if (tabIdx === 2) {
+        const p0 = lerp(86, 38, ease(localT)), p1 = lerp(8, 34, ease(localT)), p2 = 100 - p0 - p1;
+        const hVal = SIM.shannonNormalizedEntropy([p0, p1, p2]);
+        txt("Sid Meier 有趣决策：打破 86% 绕边支配策略（DR-02）", ox, 164, P.tx, `800 15px ${F}`);
+        [p0, p1, p2].forEach((v, i) => {
+          const y = 224 + i * 96, nm = ["擦弹雷环", "冲刺残影雷", "折光护盾"][i];
+          txt(`${nm}  ${v.toFixed(1)}%`, ox, y, P.tx, `700 15px ${F}`);
+          c.fillStyle = P.pn2; c.fillRect(ox, y + 14, 680, 30);
+          c.fillStyle = v > 80 ? P.er : [P.ac, P.pu, P.gd][i]; c.fillRect(ox, y + 14, 6.8 * v, 30);
+        });
+        pill(844, 196, 274, 44, P.pn2, p0 > 80 ? P.er : P.ok, p0 > 80 ? "DR-02 支配策略阻断" : "决策均衡 · 香农熵达标", p0 > 80 ? P.er : P.ok, 13);
+        txt(`H_norm = ${hVal.toFixed(4)}`, 844, 286, hVal < 0.7 ? P.er : P.ok, `800 24px ${M}`);
+      } else if (tabIdx === 3) {
+        txt("Schell 锯齿兴趣曲线：加压峰 × 15–25% 喘息谷", ox, 164, P.tx, `800 15px ${F}`);
+        const pts = [[0,26],[10,44],[20,38],[55,62],[70,22],[125,78],[145,22],[210,88],[235,26],[290,96],[300,30]];
+        const sx = (t) => ox + 20 + (t / 300) * (ow - 40), sy = (v) => oy + oh - 30 - (v / 100) * (oh - 50);
+        [[55,70],[125,145],[210,235]].forEach(([a,b]) => { c.fillStyle = P.fl; c.fillRect(sx(a), oy + 10, sx(b) - sx(a), oh - 40); });
+        const cut = Math.max(2, Math.round(pts.length * (0.35 + 0.65 * localT)));
+        strokePath(pts.slice(0, cut).map(([t,v]) => [sx(t), sy(v)]), P.ac, 4);
+        pill(844, 196, 274, 44, P.pn2, P.ok, "喘息谷 23.3% · 0 空等", P.ok, 13);
+        txt("Hook = 8.0s <= 15s", 844, 286, P.gd, `800 20px ${M}`);
+      } else if (tabIdx === 4) {
+        txt("Machinations 200 局蒙特卡洛：滚雪球崩盘 vs 负反馈稳态", ox, 164, P.tx, `800 15px ${F}`);
+        const sx = (t) => ox + 20 + (t / 30) * (ow - 40), sy = (v) => oy + oh - 30 - (v / 600) * (oh - 50);
+        const cut = Math.max(2, Math.round(31 * (0.2 + 0.8 * localT)));
+        strokePath([[ox + 20, sy(250)], [ox + ow - 20, sy(250)]], P.er, 2, [6, 4]);
+        strokePath(ECO_SNOW.pool_summaries.gold.p50_trajectory.slice(0, cut).map((v, i) => [sx(i), sy(v)]), P.er, 3.6);
+        strokePath(ECO_BAL.pool_summaries.gold.p50_trajectory.slice(0, cut).map((v, i) => [sx(i), sy(v)]), P.ok, 3.6);
+        pill(844, 196, 274, 44, P.pn2, P.er, `滚雪球 ${ECO_SNOW.max_inflation_ratio.toFixed(1)}x (DR-03)`, P.er, 13);
+        pill(844, 254, 274, 44, P.pn2, P.ok, `负反馈稳态 ${ECO_BAL.max_inflation_ratio.toFixed(2)}x`, P.ok, 13);
+      } else {
+        txt("试玩评测 → F1–F8 诊断与五仓正交设计处方", ox, 164, P.tx, `800 15px ${F}`);
+        const scores = [["F1", 2.5], ["F2", 2.65], ["F3", 2.4], ["F4", 2.4], ["F5", 3.05], ["F6", 2.9], ["F7", 2.6], ["F8", 3.2]];
+        scores.forEach(([d, v], i) => {
+          const y = 204 + i * 44, wv = v * (0.4 + 0.6 * ease(localT));
+          txt(d, ox, y + 18, P.tx, `800 14px ${M}`);
+          c.fillStyle = P.pn2; c.fillRect(ox + 44, y + 4, 540, 20);
+          c.fillStyle = v < 3 ? P.er : P.wn; c.fillRect(ox + 44, y + 4, (wv / 5) * 540, 20);
+          txt(v.toFixed(2), ox + 600, y + 19, P.tx, `800 14px ${M}`);
+        });
+        pill(844, 196, 274, 44, P.pn2, P.er, "10 条处方 · 3 仓正交分流", P.er, 13);
+        txt("AI 硬封顶：4.5 / 5.0", 844, 286, P.gd, `800 18px ${M}`);
+      }
+      txt("python -B tools/design_eval_cli.py", 844, 578, P.mu, `12px ${M}`);
+    },
+
+    /* GIF 01: Koster Chunking Flow */
+    koster(f) {
+      const phase = f < 30 ? 0 : (f < 60 ? 1 : 2);
+      const t = (f % 30) / 29;
+      const c30 = phase === 0 ? 5.0 : (phase === 1 ? lerp(5.0, 2.0, ease(t)) : lerp(2.0, 1.5, ease(t)));
+      const tw = phase === 2 ? lerp(50, 130, ease(t)) : 50;
+      const words = phase === 0 ? 85 : (phase === 1 ? lerp(85, 18, ease(t)) : 15);
+      const res = SIM.simulateKosterCorridor({ conceptsPer30s: c30, twistIntervalS: tw, tutorialWords: words, interactive: phase !== 0, fourSteps: phase === 0 ? 1 : 4 }, RULES);
+      const col = res.status === "pass" ? P.ok : (phase === 0 ? P.er : P.gd);
+      header("演示 1 · Koster 模式学习与组块走廊动态仿真", "对比「噪声过载 DR-04」→「四步心流组块走廊」→「变奏停滞看穿无聊 DR-05」", res.mode_label, col, f);
+
+      const pl = 66, pt = 104, pw = 620, ph = 390;
+      const sx = (x) => pl + (x / 180) * pw, sy = (v) => pt + ph - (v / 100) * ph;
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.lineWidth = 2; c.beginPath(); c.roundRect(pl, pt, pw, ph, 10); c.fill(); c.stroke();
+      const pts = res.points;
+      c.beginPath(); c.moveTo(sx(0), sy(100)); pts.forEach((p) => c.lineTo(sx(p.t), sy(p.hi))); c.lineTo(sx(180), sy(100)); c.closePath(); c.fillStyle = P.af; c.fill();
+      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(sx(p.t), sy(p.hi)) : c.moveTo(sx(p.t), sy(p.hi)))); for (let i = pts.length - 1; i >= 0; i--) c.lineTo(sx(pts[i].t), sy(pts[i].lo)); c.closePath(); c.fillStyle = P.fl; c.fill();
+      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(sx(p.t), sy(p.lo)) : c.moveTo(sx(p.t), sy(p.lo)))); c.lineTo(sx(180), sy(0)); c.lineTo(sx(0), sy(0)); c.closePath(); c.fillStyle = P.bf; c.fill();
+      strokePath(pts.map((p) => [sx(p.t), sy(p.skill)]), P.ok, 2.8, [6, 4]);
+      strokePath(pts.map((p) => [sx(p.t), sy(p.challenge)]), col, 3.6);
+      txt("噪声焦虑区（>3 概念）", pl + 16, pt + 28, P.er, `800 13px ${F}`);
+      txt("四步心流走廊", pl + 260, sy(50), P.ok, `800 14px ${F}`);
+      txt("看穿无聊区（Grokking）", pl + pw - 172, pt + ph - 16, P.gd, `800 13px ${F}`);
+
+      // Sidebar telemetry
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.beginPath(); c.roundRect(706, pt, 232, ph, 10); c.fill(); c.stroke();
+      txt("实时参数 & 诊断", 724, pt + 32, P.ac, `900 15px ${F}`);
+      [
+        ["30s 新概念数", `${c30.toFixed(1)} 个`, c30 > 3 ? P.er : P.ok],
+        ["变奏间隔", `${Math.round(tw)} s`, tw > 95 ? P.gd : P.ac],
+        ["单步字数", `${Math.round(words)} 字`, words > 45 ? P.er : P.ok],
+        ["心流占比", `${Math.round(res.flow_ratio * 100)}%`, P.ok],
+        ["焦虑占比", `${Math.round(res.anxiety_ratio * 100)}%`, P.er],
+        ["无聊占比", `${Math.round(res.boredom_ratio * 100)}%`, P.gd]
+      ].forEach(([l, v, cl], i) => {
+        const y = pt + 66 + i * 52;
+        txt(l, 724, y, P.mu, `700 12.5px ${F}`);
+        txt(v, 920, y, cl, `800 18px ${M}`, "right");
+      });
+    },
+
+    /* GIF 02: MDA & Concentric Loops Diagnosis */
+    mda(f) {
+      const conflict = f < 45;
+      const t = (f % 45) / 44;
+      header("演示 2 · MDA 八类乐趣靶心冲突诊断 & 同心循环咬合", "勾选矛盾机制立即标红 DR-01；切除冲突并聚焦 ≤3 项靶心后恢复高优雅度咬合", conflict ? "DR-01 MDA 自相矛盾" : "优雅度 2.25 · 通过", conflict ? P.er : P.ok, f);
+
+      // Left 8 aesthetics grid
+      const aes = [["Sensation","感官"],["Fantasy","幻想"],["Narrative","叙事"],["Challenge","挑战"],["Fellowship","社交"],["Discovery","探索"],["Expression","表达"],["Submission","放松"]];
+      aes.forEach(([en, zh], i) => {
+        const col = i % 2, row = Math.floor(i / 2), x = 24 + col * 196, y = 96 + row * 72;
+        const active = conflict ? ["Challenge","Submission","Sensation","Narrative"].includes(en) : ["Challenge","Sensation","Expression"].includes(en);
+        const bad = conflict && (en === "Submission" || en === "Narrative");
+        const stCol = bad ? P.er : (active ? P.ac : P.ln);
+        c.fillStyle = bad ? P.af : (active ? P.pn2 : P.pn); c.strokeStyle = stCol; c.lineWidth = 2.2;
+        c.beginPath(); c.roundRect(x, y, 184, 58, 9); c.fill(); c.stroke();
+        txt(en, x + 14, y + 25, active ? P.tx : P.mu, `800 13.5px ${M}`);
+        txt(zh, x + 14, y + 46, P.mu, `600 12px ${F}`);
+        if (active) txt(bad ? "DR-01!" : "靶心", x + 170, y + 34, stCol, `800 12px ${F}`, "right");
+      });
+
+      // Bottom left diagnosis box
+      c.fillStyle = conflict ? P.af : P.fl; c.strokeStyle = conflict ? P.er : P.ok; c.lineWidth = 2;
+      c.beginPath(); c.roundRect(24, 392, 380, 136, 10); c.fill(); c.stroke();
+      txt(conflict ? "P0 阻断：DR-01 触发原因" : "MDA 对齐通过：Sylvester 优雅度 2.25", 40, 422, conflict ? P.er : P.ok, `900 14.5px ${F}`);
+      txt(conflict ? "• 主副靶心达 4 项（> 上限 3 项失焦）" : "• 聚焦 3 项靶心：Challenge + Sensation + Expression", 40, 452, P.tx, `13px ${F}`);
+      txt(conflict ? "• Challenge + Submission 同为主轴互相拉扯" : "• 核心规则 4 条涌现 9 种战术交互", 40, 478, P.tx, `13px ${F}`);
+      txt(conflict ? "• 机制「清档惩罚」与放松主轴直接对抗" : "• 30s → 3m → 30m 同心循环无缝驱动", 40, 504, P.tx, `13px ${F}`);
+
+      // Right concentric rings rotating smoothly
+      const cx = 682, cy = 312, ang = (f / TOTAL) * Math.PI * 4;
+      [{ r: 184, col: P.pu, lb: "30m 宏循环 · 横向目标", spd: 0.4 }, { r: 126, col: P.gd, lb: "3m 中循环 · 波次构筑", spd: -0.7 }, { r: 68, col: P.ac, lb: "30s 微循环", spd: 1.2 }].forEach((rg) => {
+        c.beginPath(); c.arc(cx, cy, rg.r, 0, Math.PI * 2);
+        c.strokeStyle = conflict ? P.er : rg.col; c.lineWidth = 4; c.setLineDash(conflict ? [10, 8] : []); c.stroke(); c.setLineDash([]);
+        const px = cx + Math.cos(ang * rg.spd) * rg.r, py = cy + Math.sin(ang * rg.spd) * rg.r;
+        c.fillStyle = conflict ? P.er : rg.col; c.beginPath(); c.arc(px, py, 8, 0, Math.PI * 2); c.fill();
+      });
+      txt("30m 宏循环", cx, cy - 154, P.pu, `800 13px ${F}`, "center");
+      txt("3m 中循环", cx, cy - 98, P.gd, `800 13px ${F}`, "center");
+      txt("30s 微循环", cx, cy + 5, P.ac, `800 14px ${F}`, "center");
+      txt(conflict ? "⚠ 循环衔接断裂" : "✓ 三层齿轮同心咬合", cx, 524, conflict ? P.er : P.ok, `900 14px ${F}`, "center");
+    },
+
+    /* GIF 03: Sid Meier Choice Entropy & Build Synergy */
+    choices(f) {
+      const t = ease(f < 25 ? 0 : (f < 65 ? (f - 25) / 40 : 1));
+      const p0 = lerp(86, 38, t), p1 = lerp(8, 34, t), p2 = 100 - p0 - p1;
+      const ent = SIM.shannonNormalizedEntropy([p0, p1, p2]);
+      const dom = p0 > 80;
+      header("演示 3 · Sid Meier 有趣决策与构筑协同图谱", "从「86% 绕边支配策略 (DR-02)」引入风险回报三角与 Keystone 质变，拉升香农熵至 0.99", dom ? "DR-02 支配策略阻断" : `香农熵 ${ent.toFixed(3)} · 健康`, dom ? P.er : P.ok, f);
+
+      // Left bars
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.lineWidth = 2; c.beginPath(); c.roundRect(24, 94, 444, 434, 10); c.fill(); c.stroke();
+      txt("波次核心遗物三选一 · 选取率分布", 42, 126, P.tx, `900 15px ${F}`);
+      const bx = 42, bw = 404, by = 160;
+      strokePath([[bx + bw * 0.65, by - 10], [bx + bw * 0.65, by + 178]], P.wn, 2, [5, 4]);
+      strokePath([[bx + bw * 0.80, by - 10], [bx + bw * 0.80, by + 178]], P.er, 2, [5, 4]);
+      txt("65%", bx + bw * 0.65, by - 14, P.wn, `700 11px ${M}`, "center");
+      txt("80% DR-02", bx + bw * 0.80, by - 14, P.er, `700 11px ${M}`, "center");
+      [p0, p1, p2].forEach((v, i) => {
+        const y = by + i * 62, nm = ["擦弹雷环（高风险清杂）", "冲刺残影雷（单体破防）", "折光护盾（高压保底）"][i];
+        txt(nm, bx, y + 12, P.tx, `700 13px ${F}`);
+        txt(`${v.toFixed(1)}%`, bx + bw, y + 12, v > 80 ? P.er : P.ac, `800 14px ${M}`, "right");
+        c.fillStyle = P.pn2; c.fillRect(bx, y + 20, bw, 22);
+        c.fillStyle = v > 80 ? P.er : (v > 65 ? P.wn : [P.ac, P.pu, P.gd][i]); c.fillRect(bx, y + 20, bw * (v / 100), 22);
+      });
+      pill(42, 376, 404, 58, P.pn2, ent < 0.7 ? P.er : P.ok, `香农归一化熵 H_norm = ${ent.toFixed(4)}（阈值 >= 0.70）`, ent < 0.7 ? P.er : P.ok, 14);
+      txt(dom ? "× 单一策略 > 80%：玩家无脑固定解法" : "✓ 风险回报三角成立：按波次局势动态取舍", 42, 474, dom ? P.er : P.ok, `800 13.5px ${F}`);
+      txt("决策节奏：每 10–20 秒出现有意义取舍", 42, 502, P.mu, `12.5px ${F}`);
+
+      // Right synergy graph lighting up
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.beginPath(); c.roundRect(488, 94, 448, 434, 10); c.fill(); c.stroke();
+      txt("构筑协同图谱（Keystone 质变词条涌现）", 508, 126, P.pu, `900 15px ${F}`);
+      const cx = 712, cy = 312, rad = 128;
+      const nds = ["擦弹雷环", "残影爆雷", "折光护盾", "超载脉动", "冲刺CD", "+10%攻"].map((lb, i) => {
+        const a = -Math.PI / 2 + (i / 6) * Math.PI * 2;
+        return { x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad, lb, ks: i < 4, fl: i === 5 };
+      });
+      const edges = [[0,1],[1,2],[2,3],[3,0],[0,2],[1,4]];
+      const activeE = Math.round(edges.length * t);
+      edges.forEach(([a, b], i) => {
+        strokePath([[nds[a].x, nds[a].y], [nds[b].x, nds[b].y]], i < activeE ? P.ac : P.ln, i < activeE ? 3 : 1.5, i < activeE ? [] : [4, 4]);
+      });
+      nds.forEach((nd) => {
+        c.beginPath(); c.arc(nd.x, nd.y, nd.ks ? 34 : 26, 0, Math.PI * 2);
+        c.fillStyle = P.pn2; c.fill(); c.strokeStyle = nd.fl ? P.er : (nd.ks ? P.ac : P.gd); c.lineWidth = 2.6; c.stroke();
+        txt(nd.lb, nd.x, nd.y + 4, P.tx, `800 11.5px ${F}`, "center");
+      });
+      txt(`Keystone 占比：${Math.round(lerp(17, 67, t))}%  |  协同连通度：${Math.round(lerp(17, 83, t))}%`, 508, 502, P.ok, `800 13.5px ${F}`);
+    },
+
+    /* GIF 04: Schell Interest Curve & Pacing */
+    pacing(f) {
+      const t = ease(f < 22 ? 0 : (f < 64 ? (f - 22) / 42 : 1));
+      const hookS = lerp(28, 8, t), relRatio = lerp(0, 23.3, t), maxHp = lerp(155, 65, t);
+      const ok = t > 0.65;
+      header("演示 4 · Schell 锯齿兴趣曲线与四画像心流通道", "修复连续 155s 高压无喘息（DR-06），注入 8s 开场钩子与 15–25% 喘息谷", ok ? "锯齿心流 · 通过" : "DR-06 高压无喘息", ok ? P.ok : P.er, f);
+
+      const pl = 56, pt = 98, pw = 876, ph = 264;
+      const sx = (s) => pl + (s / 300) * pw, sy = (v) => pt + ph - (v / 100) * ph;
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.lineWidth = 2; c.beginPath(); c.roundRect(pl, pt, pw, ph, 10); c.fill(); c.stroke();
+      // Relief valleys fade in
+      if (t > 0.1) {
+        c.fillStyle = `rgba(126,242,157,${(0.18 * t).toFixed(2)})`;
+        [[55,70],[125,145],[210,235],[290,300]].forEach(([a,b]) => c.fillRect(sx(a), pt + 2, sx(b) - sx(a), ph - 4));
+      }
+      const flat = [[0,18],[28,22],[60,72],[120,82],[180,86],[240,90],[290,94],[300,88]];
+      const saw  = [[0,26],[8,44],[55,62],[65,22],[125,78],[135,22],[210,88],[225,25],[290,96],[300,30]];
+      const sample = (arr, x) => {
+        for (let i = 0; i < arr.length - 1; i++) {
+          if (x >= arr[i][0] && x <= arr[i + 1][0]) {
+            const u = (x - arr[i][0]) / Math.max(1e-6, arr[i + 1][0] - arr[i][0]);
+            return lerp(arr[i][1], arr[i + 1][1], u);
+          }
+        }
+        return arr[arr.length - 1][1];
+      };
+      const curve = [];
+      for (let x = 0; x <= 300; x += 4) curve.push([sx(x), sy(lerp(sample(flat, x), sample(saw, x), t))]);
+      strokePath(curve, ok ? P.ac : P.er, 3.6);
+      // Hook line
+      strokePath([[sx(hookS), pt], [sx(hookS), pt + ph]], hookS > 15 ? P.er : P.gd, 2.2, [5, 4]);
+      pill(sx(hookS) + 8, pt + 12, 134, 26, P.pn2, hookS > 15 ? P.er : P.gd, `首钩子 ${hookS.toFixed(1)}s`, hookS > 15 ? P.er : P.gd, 12);
+
+      // Bottom 4-persona target bands
+      c.fillStyle = P.pn; c.strokeStyle = P.ln; c.beginPath(); c.roundRect(pl, 382, pw, 152, 10); c.fill(); c.stroke();
+      txt(`喘息谷：${relRatio.toFixed(1)}%（目标 15–25%）  |  最长连续高压：${Math.round(maxHp)}s（红线 <=120s）`, pl + 20, 412, ok ? P.ok : P.er, `900 14.5px ${F}`);
+      const pSpecs = [
+        ["新手 novice", lerp(0, 10, t), [0, 15]],
+        ["中档 mid", lerp(2, 24, t), [5, 30]],
+        ["学习者 learner", lerp(10, 48, t), [25, 65]],
+        ["高手 skilled", lerp(30, 70, t), [45, 85]]
+      ];
+      pSpecs.forEach(([nm, wr, bd], i) => {
+        const x = pl + 20 + i * 212, bw = 186, by = 456;
+        c.fillStyle = P.pn2; c.fillRect(x, by, bw, 18);
+        c.fillStyle = P.fl; c.fillRect(x + (bd[0] / 100) * bw, by, ((bd[1] - bd[0]) / 100) * bw, 18);
+        c.strokeStyle = P.ok; c.lineWidth = 1.5; c.strokeRect(x + (bd[0] / 100) * bw, by, ((bd[1] - bd[0]) / 100) * bw, 18);
+        const inside = wr >= bd[0] && wr <= bd[1];
+        c.fillStyle = inside ? P.ac : P.er; c.beginPath(); c.arc(x + (wr / 100) * bw, by + 9, 6.5, 0, Math.PI * 2); c.fill();
+        txt(`${nm} ${Math.round(wr)}%`, x, by - 8, P.tx, `700 12.5px ${F}`);
+        txt(`目标 [${bd[0]}–${bd[1]}%]`, x, by + 38, P.mu, `11.5px ${M}`);
+      });
+    },
+
+    /* GIF 05: Machinations Economy Monte Carlo */
+    economy(f) {
+      const cut = Math.max(2, Math.min(31, Math.round((f / 72) * 31)));
+      header("演示 5 · Machinations 200 局确定性经济模拟（Mulberry32 Seed #42）", "同屏对比：左图「无阻尼正反馈滚雪球崩盘 (DR-03)」vs 右图「负反馈阻尼收敛稳态」", `模拟进度 T${cut - 1} / T30`, P.ac, f);
+
+      const drawPanel = (ox, title, eco, col, tag) => {
+        const pw = 446, ph = 426;
+        c.fillStyle = P.pn; c.strokeStyle = col; c.lineWidth = 2.2; c.beginPath(); c.roundRect(ox, 96, pw, ph, 12); c.fill(); c.stroke();
+        txt(title, ox + 18, 126, col, `900 15px ${F}`);
+        pill(ox + pw - 148, 106, 132, 28, P.pn2, col, tag, col, 12);
+        const pl = ox + 46, pt = 152, cw = pw - 66, ch = 262;
+        const sx = (t) => pl + (t / 30) * cw, sy = (v) => pt + ch - (Math.min(600, v) / 600) * ch;
+        [0, 150, 300, 450, 600].forEach((v) => { strokePath([[pl, sy(v)], [pl + cw, sy(v)]], P.ln, 1); txt(v, pl - 8, sy(v) + 4, P.mu, `10.5px ${M}`, "right"); });
+        // 5x DR-03 ceiling
+        strokePath([[pl, sy(250)], [pl + cw, sy(250)]], P.er, 1.8, [5, 4]);
+        txt("5.0x 红线 (250)", pl + cw - 4, sy(250) - 6, P.er, `700 11px ${F}`, "right");
+        const gp = eco.pool_summaries.gold;
+        // Ribbon p10-p90
+        c.beginPath();
+        for (let i = 0; i < cut; i++) i ? c.lineTo(sx(i), sy(gp.p90_trajectory[i])) : c.moveTo(sx(i), sy(gp.p90_trajectory[i]));
+        for (let i = cut - 1; i >= 0; i--) c.lineTo(sx(i), sy(gp.p10_trajectory[i]));
+        c.closePath(); c.fillStyle = col === P.er ? P.af : P.fl; c.fill();
+        strokePath(gp.p50_trajectory.slice(0, cut).map((v, i) => [sx(i), sy(v)]), col, 3.4);
+        const curV = gp.p50_trajectory[cut - 1];
+        c.fillStyle = col; c.beginPath(); c.arc(sx(cut - 1), sy(curV), 5.5, 0, Math.PI * 2); c.fill();
+        txt(`当前 p50：${curV.toFixed(1)}（${(curV / 50).toFixed(2)}x）`, ox + 18, 456, P.tx, `800 16px ${M}`);
+        txt(`终局通胀：${eco.max_inflation_ratio.toFixed(2)}x  |  死锁率：${(eco.deadlock_rate * 100).toFixed(1)}%`, ox + 18, 486, P.mu, `13px ${F}`);
+        txt(col === P.er ? "无负反馈边：财富指数滚雪球失控" : "递增税漏 + 保底边：200 局 p10–p90 稳态收敛", ox + 18, 510, col, `700 12.5px ${F}`);
+      };
+      drawPanel(22, "反例：无阻尼滚雪球（正反馈 +0.14）", ECO_SNOW, P.er, "DR-03 阻断");
+      drawPanel(492, "正例：负反馈阻尼稳态（税率 0.14）", ECO_BAL, P.ok, "200 局通过");
+    }
+  };
+
+  let curFrame = 0;
+  const render = () => (scenes[sceneId] || scenes.hero)(curFrame);
+  render();
+
+  window.SCENE = {
+    id: sceneId,
+    frames: TOTAL,
+    ready: true,
+    step() {
+      curFrame = (curFrame + 1) % TOTAL;
+      render();
+      return curFrame;
+    }
+  };
+})();
+</script>
+</body>
+</html>

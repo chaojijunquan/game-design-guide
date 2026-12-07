@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>游戏设计交互实验室 · Game Design Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e1a'/%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%235ce1e6' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='2.8' fill='none' stroke='%23f5cc6a' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%237ef29d'/%3E%3C/svg%3E" />
+<style>
+:root, :root[data-theme="dark"] {
+  --bg: #0c0e1a; --panel: #151a2e; --panel2: #1d2340; --line: #303a60;
+  --text: #f3f6ff; --muted: #9eb2d4;
+  --accent: #5ce1e6; --accent-ink: #5ce1e6; --accent-bg: rgba(92, 225, 230, 0.14);
+  --purple: #b794ff; --purple-bg: rgba(183, 148, 255, 0.15);
+  --gold: #f5cc6a; --gold-bg: rgba(245, 204, 106, 0.14);
+  --pass: #7ef29d; --pass-ink: #0c0e1a; --pass-bg: rgba(126, 242, 157, 0.15);
+  --fail: #ff6b7a; --fail-ink: #0c0e1a; --fail-bg: rgba(255, 107, 122, 0.16);
+  --warn: #ffb454; --warn-ink: #0c0e1a; --warn-bg: rgba(255, 180, 84, 0.16);
+  --untested: #3a4360; --untested-ink: #f3f6ff;
+  --head-a: #13172b; --head-b: #0e1120; --track: #262d50; --focus: #5ce1e6;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f6f7fb; --panel: #ffffff; --panel2: #eef1f8; --line: #cbd5e8;
+  --text: #151a2e; --muted: #4b5b78;
+  --accent: #0b7a94; --accent-ink: #086a80; --accent-bg: #e1f5fa;
+  --purple: #6441b8; --purple-bg: #efe9ff;
+  --gold: #9a6300; --gold-bg: #fff3d4;
+  --pass: #1c7c41; --pass-ink: #ffffff; --pass-bg: #e2f6ea;
+  --fail: #b3203a; --fail-ink: #ffffff; --fail-bg: #ffe6eb;
+  --warn: #e5a123; --warn-ink: #151a2e; --warn-bg: #fff2d1;
+  --untested: #d5dae6; --untested-ink: #151a2e;
+  --head-a: #ffffff; --head-b: #f1f3f9; --track: #dfe4f0; --focus: #0b7a94;
+  color-scheme: light;
+}
+:root {
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+  --r-card: 10px; --r-ctl: 6px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+  font: 400 14px/1.55 var(--font-sans); overflow-x: hidden;
+}
+html.rec *, html.rec *::before, html.rec *::after { transition: none !important; animation: none !important; }
+a { color: var(--accent-ink); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+.mono, output, kbd, code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.topbar {
+  display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap;
+  padding: 12px 24px; border-bottom: 2px solid var(--line);
+  background: linear-gradient(180deg, var(--head-a) 0%, var(--head-b) 100%);
+}
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.brand-mark { width: 32px; height: 32px; flex: none; }
+.brand h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; }
+.brand-sub { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+.rule-badge {
+  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: var(--r-ctl);
+  border: 2px solid var(--line); background: var(--panel); color: var(--gold);
+}
+.offline-badge { font-size: 12px; color: var(--muted); }
+.repo-nav { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.repo-nav a {
+  font-size: 13px; font-weight: 700; color: var(--muted); text-decoration: none;
+  padding: 4px 10px; border-radius: var(--r-ctl); border: 2px solid transparent;
+}
+.repo-nav a:hover { color: var(--text); border-color: var(--line); }
+.repo-nav a[aria-current="page"] { color: var(--text); background: var(--panel); border-color: var(--accent); }
+
+.seg {
+  display: inline-flex; border: 2px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--panel); overflow: hidden;
+}
+.seg button {
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); background: transparent;
+  border: 0; padding: 4px 10px; cursor: pointer; white-space: nowrap;
+}
+.seg button + button { border-left: 2px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+.tabbar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
+  padding: 8px 24px; background: var(--bg); border-bottom: 2px solid var(--line);
+}
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab {
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--muted);
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  background: var(--panel); border: 2px solid var(--line); border-radius: var(--r-ctl); padding: 6px 11px;
+}
+.tab kbd {
+  font-size: 12px; min-width: 20px; padding: 0 4px; border-radius: 4px; text-align: center;
+  background: var(--panel2); color: var(--muted); border: 1px solid var(--line);
+}
+.tab:hover { color: var(--text); border-color: var(--muted); }
+.tab[aria-selected="true"] { color: var(--text); background: var(--panel2); border-color: var(--accent); }
+.tab[aria-selected="true"] kbd { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.tabbar-meta { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+.layout {
+  display: grid; grid-template-columns: 286px minmax(0, 1fr) 316px; gap: 16px;
+  padding: 16px 24px 28px; max-width: 1720px; margin: 0 auto; align-items: start;
+}
+.col-controls, .col-stage, .col-verdict { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.col-verdict { position: sticky; top: 60px; }
+@media (max-width: 1240px) {
+  .layout { grid-template-columns: 270px minmax(0, 1fr); }
+  .col-verdict { grid-column: 1 / -1; position: static; }
+}
+@media (max-width: 920px) {
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 24px; }
+  .topbar, .tabbar { padding-left: 14px; padding-right: 14px; }
+}
+
+.card {
+  background: var(--panel); border: 2px solid var(--line); border-radius: var(--r-card);
+  padding: 14px 16px; min-width: 0;
+}
+.card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 800; line-height: 1.3; }
+.card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: 0.2px; }
+.card-sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+
+.ctl { display: flex; flex-direction: column; gap: 4px; margin: 0 0 11px; font-size: 13px; }
+.ctl:last-child { margin-bottom: 0; }
+.ctl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ctl label { font-weight: 700; color: var(--text); }
+.ctl output { font-weight: 800; color: var(--accent-ink); }
+.ctl input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; cursor: pointer; }
+.ctl input[type="number"], .ctl select, .ctl textarea {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: var(--r-ctl); padding: 5px 8px; width: 100%;
+}
+.btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn {
+  font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); background: var(--panel2);
+  border: 2px solid var(--line); border-radius: var(--r-ctl); padding: 5px 10px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.active, .btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn.danger { border-color: var(--fail); color: var(--fail); }
+.btn.danger.active { background: var(--fail); color: var(--fail-ink); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800;
+  padding: 3px 8px; border-radius: var(--r-ctl); white-space: nowrap;
+}
+.badge[data-status="pass"] { background: var(--pass); color: var(--pass-ink); }
+.badge[data-status="fail"] { background: var(--fail); color: var(--fail-ink); }
+.badge[data-status="warning"] { background: var(--warn); color: var(--warn-ink); }
+.badge[data-status="untested"] { background: var(--untested); color: var(--untested-ink); }
+
+.stage-canvas-wrap {
+  background: var(--panel2); border: 2px solid var(--line); border-radius: 8px;
+  padding: 8px; overflow: hidden;
+}
+canvas.lab-canvas { display: block; width: 100%; height: auto; border-radius: 4px; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+.kpi {
+  background: var(--panel2); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.kpi .k-lbl { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.kpi .k-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+.kpi .k-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.mda-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mda-chip {
+  text-align: left; padding: 7px 9px; border-radius: 7px; border: 2px solid var(--line);
+  background: var(--panel2); color: var(--text); cursor: pointer; font: inherit;
+}
+.mda-chip .m-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 12.5px; }
+.mda-chip .m-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.mda-chip[data-role="primary"] { border-color: var(--accent); background: var(--accent-bg); }
+.mda-chip[data-role="secondary"] { border-color: var(--purple); background: var(--purple-bg); }
+.mda-chip[data-conflict="true"] { border-color: var(--fail); background: var(--fail-bg); }
+
+.diag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.diag-item {
+  font-size: 12.5px; padding: 8px 10px; border-radius: 7px; border: 1.5px solid var(--line);
+  background: var(--panel2); line-height: 1.45;
+}
+.diag-item.fail { border-color: var(--fail); background: var(--fail-bg); }
+.diag-item.warn { border-color: var(--warn); background: var(--warn-bg); }
+.diag-item.pass { border-color: var(--pass); background: var(--pass-bg); }
+
+.rx-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rx-card {
+  border: 2px solid var(--line); border-radius: 8px; padding: 11px 13px; background: var(--panel2);
+}
+.rx-card.p0 { border-color: var(--fail); }
+.rx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rx-title { font-weight: 800; font-size: 13.5px; }
+.rx-meta { font-size: 12px; color: var(--muted); margin: 5px 0; }
+.rx-body { font-size: 12.5px; margin: 4px 0 0; line-height: 1.5; }
+.pill-tag {
+  display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 7px;
+  border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text);
+  margin-right: 4px; margin-bottom: 4px;
+}
+.file-drop {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 10px; border: 2px dashed var(--line); border-radius: 8px; background: var(--panel2);
+  font-size: 12.5px;
+}
+.cli-box {
+  font-family: var(--font-mono); font-size: 11.5px; padding: 8px 10px; border-radius: 6px;
+  background: var(--panel2); border: 1.5px solid var(--line); color: var(--accent-ink);
+  word-break: break-all; line-height: 1.4;
+}
+.f-bar-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 44px; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.f-bar-track { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
+.f-bar-fill { height: 100%; border-radius: 5px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="var(--panel2)" stroke="var(--line)" stroke-width="2"/>
+      <circle cx="16" cy="16" r="10.5" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
+      <circle cx="16" cy="16" r="5.5" fill="none" stroke="var(--gold)" stroke-width="2.2"/>
+      <circle cx="16" cy="16" r="2.2" fill="var(--pass)"/>
+    </svg>
+    <div>
+      <h1>游戏设计交互实验室</h1>
+      <div class="brand-sub">
+        <span class="rule-badge" data-test="rules-badge">规则 v1.0 · Fun-First F1–F8</span>
+        <span class="offline-badge">100% 离线零依赖 · 双击 file:// 即玩 · 快捷键 1–6</span>
+      </div>
+    </div>
+  </div>
+  <nav class="repo-nav" aria-label="五仓生态导航">
+    <a href="design-lab.html" aria-current="page">游戏设计</a>
+    <a href="../../game-dev-guide/index.html">工程架构</a>
+    <a href="../../game-hit-feel-guide/index.html">打击感</a>
+    <a href="../../game-ui-guide/index.html">游戏 UI</a>
+    <a href="../../game-playtest-guide/index.html">试玩评测</a>
+  </nav>
+  <div class="seg" role="group" aria-label="主题切换">
+    <button type="button" data-theme-btn="dark" aria-pressed="true">深色</button>
+    <button type="button" data-theme-btn="light" aria-pressed="false">浅色</button>
+  </div>
+</header>
+
+<div class="tabbar">
+  <div class="tabs" role="tablist" aria-label="实验室页签">
+    <button class="tab" role="tab" data-tab-btn="koster" aria-selected="true"><kbd>1</kbd> 模式学习与组块走廊</button>
+    <button class="tab" role="tab" data-tab-btn="mda" aria-selected="false"><kbd>2</kbd> MDA 靶心 &amp; 同心循环</button>
+    <button class="tab" role="tab" data-tab-btn="choices" aria-selected="false"><kbd>3</kbd> 有趣决策与构筑协同</button>
+    <button class="tab" role="tab" data-tab-btn="pacing" aria-selected="false"><kbd>4</kbd> 心流通道与兴趣曲线</button>
+    <button class="tab" role="tab" data-tab-btn="economy" aria-selected="false"><kbd>5</kbd> Machinations 经济模拟</button>
+    <button class="tab" role="tab" data-tab-btn="bridge" aria-selected="false"><kbd>6</kbd> 试玩评测 → 设计处方</button>
+  </div>
+  <div class="tabbar-meta">按数字键 <kbd>1</kbd>–<kbd>6</kbd> 切换页签</div>
+</div>
+
+<main class="layout">
+  <aside class="col-controls" id="controls-col" aria-label="参数调控面板"></aside>
+  <section class="col-stage" id="stage-col" aria-label="动态模拟舞台"></section>
+  <aside class="col-verdict" id="verdict-col" aria-label="实时诊断与处方判定"></aside>
+</main>
+
+<script src="engine/design_rules_data.js"></script>
+<script src="engine/design_sim.js"></script>
+<script src="engine/design_lab_ui.js"></script>
+</body>
+</html>

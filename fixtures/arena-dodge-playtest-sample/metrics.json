@@ -1,0 +1,17 @@
+{
+  "genre": "action",
+  "summary": {
+    "first_success_p50_s": 38.0,
+    "novice_survival_p50_s": 42.0,
+    "unfair_death_ratio": 0.18,
+    "dead_wait_ratio": 0.22,
+    "dominant_strategy_share": 0.86,
+    "errors_under_normal_load": 0
+  },
+  "personas": {
+    "novice": {"runs": 10, "win_rate": 0.0},
+    "mid": {"runs": 10, "win_rate": 0.02},
+    "skilled": {"runs": 10, "win_rate": 0.30},
+    "learner": {"runs": 10, "win_rate": 0.10}
+  }
+}

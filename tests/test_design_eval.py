@@ -1,0 +1,1170 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Comprehensive TDD test suite for game-design-guide (`tools/design_eval`)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TOOLS_DIR = REPO_ROOT / "tools"
+DATA_DIR = REPO_ROOT / "data"
+CONFIGS_DIR = REPO_ROOT / "configs"
+TEMPLATES_DIR = REPO_ROOT / "templates"
+FIXTURE_DIR = REPO_ROOT / "fixtures" / "arena-dodge-playtest-sample"
+
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+
+# ---------------------------------------------------------------------------
+# 1. Single-source Rules JSON & Schema Integrity (4 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_rules_json_weights_and_structure() -> None:
+    from design_eval.schema import (
+        ALL_DIMS,
+        DESIGN_WEIGHTS,
+        EVIDENCE_CAPS,
+        REDLINE_IDS,
+        load_rules_json,
+        validate_rules_integrity,
+    )
+
+    rules = load_rules_json()
+    validate_rules_integrity(rules)
+
+    assert rules["version"] == "1.0"
+    assert rules["scoring_version"] == "design-v1.0-fun-first"
+    assert rules["ai_cap"] == 4.5
+    assert len(ALL_DIMS) == 8
+    assert sum(DESIGN_WEIGHTS.values()) == 100
+    assert DESIGN_WEIGHTS == {
+        "F1": 15,
+        "F2": 15,
+        "F3": 10,
+        "F4": 15,
+        "F5": 15,
+        "F6": 10,
+        "F7": 10,
+        "F8": 10,
+    }
+    assert rules["dimensions"]["F3"]["handles_p0"] is True
+    assert EVIDENCE_CAPS == {"E3": 5.0, "E2": 4.5, "E1": 3.5, "E0": None}
+    assert set(REDLINE_IDS) == {"DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06"}
+    assert set(rules["genres"].keys()) == {"action", "card-rpg", "management", "puzzle"}
+    assert set(rules["five_repo_routing"].keys()) == {
+        "game-design-guide",
+        "game-dev-guide",
+        "game-hit-feel-guide",
+        "game-ui-guide",
+        "game-playtest-guide",
+    }
+
+
+def test_round_half_up() -> None:
+    from design_eval.schema import round_half_up
+
+    assert round_half_up(2.675, 2) == 2.68
+    assert round_half_up(4.445, 2) == 4.45
+    assert round_half_up(3.5, 0) == 4.0
+    assert round_half_up(None, 2) is None
+
+
+def test_load_yaml_configs_with_extends() -> None:
+    from design_eval.schema import load_config
+
+    cfg = load_config(CONFIGS_DIR / "genre-card-rpg.yaml")
+    assert cfg["genre"] == "card-rpg"
+    assert cfg["ai_cap"] == 4.5
+    assert cfg["thresholds"]["min_keystone_ratio"] == 0.40
+    assert cfg["thresholds"]["dominant_block_share"] == 0.80
+
+
+def test_template_files_are_valid_json() -> None:
+    expected = [
+        "design-brief.example.json",
+        "loop-spec.example.json",
+        "choice-table.example.json",
+        "economy-graph.example.json",
+        "pacing-timeline.example.json",
+        "design-evidence.example.json",
+    ]
+    for name in expected:
+        doc = json.loads((TEMPLATES_DIR / name).read_text(encoding="utf-8"))
+        assert isinstance(doc, dict)
+
+
+# ---------------------------------------------------------------------------
+# 2. brief Subcommand & Module (5 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_brief_valid_example_passes() -> None:
+    from design_eval.brief import audit_brief
+
+    doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    res = audit_brief(doc)
+    assert res["status"] == "pass"
+    assert res["blocking_redlines"] == []
+    assert res["mda_target_count"] == 3
+    assert res["elegance_ratio"] == 2.25
+    assert res["concentric_loops_complete"] is True
+
+
+def test_brief_mda_too_many_targets_triggers_dr01() -> None:
+    from design_eval.brief import audit_brief
+
+    doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    doc["mda"]["secondary"] = ["Expression", "Narrative"]
+    res = audit_brief(doc)
+    assert res["status"] == "fail"
+    assert "DR-01" in [r["code"] for r in res["redlines"]]
+
+
+def test_brief_mda_conflict_pair_triggers_dr01() -> None:
+    from design_eval.brief import audit_brief
+
+    doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    doc["mda"]["primary"] = ["Challenge", "Submission"]
+    doc["mda"]["secondary"] = []
+    doc["mda"]["explicit_mode_separation"] = False
+    res = audit_brief(doc)
+    assert res["status"] == "fail"
+    assert "DR-01" in [r["code"] for r in res["redlines"]]
+
+
+def test_brief_mechanic_contradiction_triggers_dr01() -> None:
+    from design_eval.brief import audit_brief
+
+    doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    doc["mda"]["mechanics_to_aesthetics"].append(
+        {
+            "mechanic": "强制 60 秒倒计时催促",
+            "dynamic": "制造焦虑压迫",
+            "aesthetic": "Challenge",
+            "supports_target": False,
+            "conflicts_with": ["Expression"],
+        }
+    )
+    res = audit_brief(doc)
+    assert res["status"] == "fail"
+    assert "DR-01" in [r["code"] for r in res["redlines"]]
+
+
+def test_brief_cli_require_pass_exit_code_2(tmp_path: Path) -> None:
+    from design_eval.cli import main as cli_main
+
+    bad_brief = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    bad_brief["mda"]["primary"] = ["Challenge", "Submission"]
+    bad_path = tmp_path / "bad_brief.json"
+    bad_path.write_text(json.dumps(bad_brief, ensure_ascii=False), encoding="utf-8")
+    out_path = tmp_path / "out.json"
+
+    rc_fail = cli_main(["brief", str(bad_path), "--require-pass", "--out", str(out_path)])
+    assert rc_fail == 2
+    assert json.loads(out_path.read_text(encoding="utf-8"))["status"] == "fail"
+
+    rc_ok = cli_main(
+        ["brief", str(TEMPLATES_DIR / "design-brief.example.json"), "--require-pass", "--out", str(out_path)]
+    )
+    assert rc_ok == 0
+
+
+# ---------------------------------------------------------------------------
+# 3. loop-audit Subcommand & Module (4 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_loop_audit_valid_example_passes() -> None:
+    from design_eval.loop_audit import audit_loop
+
+    doc = json.loads((TEMPLATES_DIR / "loop-spec.example.json").read_text(encoding="utf-8"))
+    res = audit_loop(doc)
+    assert res["status"] == "pass"
+    assert res["atomic_loop_complete"] is True
+    assert res["max_unchunked_concepts_30s"] == 2
+    assert res["four_step_coverage"] == 1.0
+    assert res["elegance_ratio"] == 2.25
+    assert res["redlines"] == []
+
+
+def test_loop_audit_cognitive_overload_triggers_dr04() -> None:
+    from design_eval.loop_audit import audit_loop
+
+    doc = json.loads((TEMPLATES_DIR / "loop-spec.example.json").read_text(encoding="utf-8"))
+    doc["onboarding_windows"][0]["new_concepts"] = ["移动", "冲刺", "格挡", "连击槽", "装备词条"]
+    res = audit_loop(doc)
+    assert "DR-04" in [r["code"] for r in res["redlines"]]
+    assert res["max_unchunked_concepts_30s"] == 5
+
+
+def test_loop_audit_text_wall_triggers_dr04() -> None:
+    from design_eval.loop_audit import audit_loop
+
+    doc = json.loads((TEMPLATES_DIR / "loop-spec.example.json").read_text(encoding="utf-8"))
+    doc["onboarding_windows"][0]["interactive"] = False
+    doc["onboarding_windows"][0]["tutorial_words"] = 120
+    res = audit_loop(doc)
+    assert "DR-04" in [r["code"] for r in res["redlines"]]
+
+
+def test_loop_audit_incomplete_atomic_loop_and_low_elegance() -> None:
+    from design_eval.loop_audit import audit_loop
+
+    doc = json.loads((TEMPLATES_DIR / "loop-spec.example.json").read_text(encoding="utf-8"))
+    doc["atomic_loop"]["feedback"] = ""
+    doc["atomic_loop"]["pattern_update"] = ""
+    doc["elegance"] = {"core_rules_count": 10, "emergent_interactions_count": 6}
+    res = audit_loop(doc)
+    assert res["atomic_loop_complete"] is False
+    assert set(res["missing_atomic_stages"]) == {"feedback", "pattern_update"}
+    assert res["elegance_ratio"] == 0.6
+    assert "DR-05" in [r["code"] for r in res["redlines"]]
+
+
+# ---------------------------------------------------------------------------
+# 4. choice-audit Subcommand & Module (5 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_choice_audit_valid_example_passes() -> None:
+    from design_eval.choice_audit import audit_choices
+
+    doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    res = audit_choices(doc)
+    assert res["status"] == "pass"
+    assert res["redlines"] == []
+    assert res["decision_audits"][0]["normalized_entropy"] >= 0.95
+    assert res["upgrade_audit"]["keystone_ratio"] >= 0.60
+    assert res["upgrade_audit"]["synergy_connectivity"] > 0.5
+
+
+def test_choice_audit_dominant_warn_65_to_80() -> None:
+    from design_eval.choice_audit import audit_choices
+
+    doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    opts = doc["decision_points"][0]["options"]
+    opts[0]["pick_rate"] = 0.72
+    opts[1]["pick_rate"] = 0.16
+    opts[2]["pick_rate"] = 0.12
+    res = audit_choices(doc)
+    assert "DR-02" not in [r["code"] for r in res["redlines"]]
+    assert any("支配" in w or "65%" in w for w in res["warnings"])
+
+
+def test_choice_audit_dominant_block_over_80_triggers_dr02() -> None:
+    from design_eval.choice_audit import audit_choices
+
+    doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    opts = doc["decision_points"][0]["options"]
+    opts[0]["pick_rate"] = 0.86
+    opts[1]["pick_rate"] = 0.09
+    opts[2]["pick_rate"] = 0.05
+    res = audit_choices(doc)
+    assert res["status"] == "fail"
+    assert "DR-02" in [r["code"] for r in res["redlines"]]
+
+
+def test_choice_audit_missing_triangularity_or_dominated_option() -> None:
+    from design_eval.choice_audit import audit_choices
+
+    doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    doc["decision_points"][0]["options"][2]["cost_or_risk"] = ""
+    doc["decision_points"][0]["options"][2]["dominated_by"] = "OPT-GRAZE-NOVA"
+    res = audit_choices(doc)
+    assert "DR-02" in [r["code"] for r in res["redlines"]]
+    assert res["decision_audits"][0]["triangularity_ok"] is False
+
+
+def test_choice_audit_stat_filler_bloat_triggers_dr05() -> None:
+    from design_eval.choice_audit import audit_choices
+
+    doc = json.loads((TEMPLATES_DIR / "choice-table.example.json").read_text(encoding="utf-8"))
+    doc["upgrades"] = [
+        {"id": f"S{i}", "name": f"攻击 +{i*5}%", "kind": "stat_filler", "tags": ["dmg"], "synergy_targets": [], "alters_decision_space": False}
+        for i in range(1, 6)
+    ] + [
+        {"id": "K1", "name": "分裂箭", "kind": "keystone", "tags": ["split"], "synergy_targets": [], "alters_decision_space": True}
+    ]
+    res = audit_choices(doc)
+    assert "DR-05" in [r["code"] for r in res["redlines"]]
+    assert res["upgrade_audit"]["stat_filler_ratio"] > 0.70
+
+
+# ---------------------------------------------------------------------------
+# 5. economy-sim Subcommand & Module (5 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_economy_sim_deterministic_seed() -> None:
+    from design_eval.economy_sim import simulate_economy
+
+    doc = json.loads((TEMPLATES_DIR / "economy-graph.example.json").read_text(encoding="utf-8"))
+    r1 = simulate_economy(doc, turns=25, runs=80, seed=123)
+    r2 = simulate_economy(doc, turns=25, runs=80, seed=123)
+    assert r1 == r2
+
+
+def test_economy_sim_healthy_example_passes() -> None:
+    from design_eval.economy_sim import simulate_economy
+
+    doc = json.loads((TEMPLATES_DIR / "economy-graph.example.json").read_text(encoding="utf-8"))
+    res = simulate_economy(doc, turns=30, runs=120, seed=42)
+    assert res["status"] == "pass"
+    assert res["deadlock_rate"] < 0.15
+    assert res["arbitrage_loops"] == []
+    assert "energy" in res["pool_summaries"]
+    assert len(res["pool_summaries"]["energy"]["p50_trajectory"]) == 31
+
+
+def test_economy_sim_deadlock_triggers_dr03() -> None:
+    from design_eval.economy_sim import simulate_economy
+
+    graph = {
+        "genre": "action",
+        "pools": [{"id": "energy", "initial": 15.0, "min": 0.0, "max": 100.0, "critical_for_action": True}],
+        "sources": [{"id": "s1", "to": "energy", "rate": 2.0, "variance": 0.5}],
+        "drains": [{"id": "d1", "from": "energy", "rate": 12.0, "variance": 1.0, "required": True}],
+        "converters": [],
+        "feedback_edges": [],
+    }
+    res = simulate_economy(graph, turns=20, runs=60, seed=7)
+    assert res["status"] == "fail"
+    assert res["deadlock_rate"] >= 0.90
+    assert "DR-03" in [r["code"] for r in res["redlines"]]
+
+
+def test_economy_sim_runaway_snowball_triggers_dr03() -> None:
+    from design_eval.economy_sim import simulate_economy
+
+    graph = {
+        "genre": "management",
+        "pools": [{"id": "gold", "initial": 10.0, "min": 0.0, "max": 100000.0, "critical_for_action": True}],
+        "sources": [{"id": "interest", "to": "gold", "rate": 10.0, "variance": 0.0}],
+        "drains": [],
+        "converters": [],
+        "feedback_edges": [
+            {"id": "snowball", "source_pool": "gold", "target_node": "interest", "polarity": "positive", "gain": 0.35, "threshold": 0.0}
+        ],
+    }
+    res = simulate_economy(graph, turns=20, runs=50, seed=9)
+    assert res["status"] == "fail"
+    assert res["max_inflation_ratio"] > 5.0
+    assert "DR-03" in [r["code"] for r in res["redlines"]]
+
+
+def test_economy_sim_arbitrage_cycle_triggers_dr03() -> None:
+    from design_eval.economy_sim import simulate_economy
+
+    graph = {
+        "genre": "card-rpg",
+        "pools": [
+            {"id": "gold", "initial": 50.0, "min": 0.0, "max": 10000.0, "critical_for_action": True},
+            {"id": "gems", "initial": 50.0, "min": 0.0, "max": 10000.0, "critical_for_action": False},
+        ],
+        "sources": [],
+        "drains": [],
+        "converters": [
+            {"id": "c1", "from": "gold", "to": "gems", "cost": 10.0, "output": 20.0, "rate_limit": 2},
+            {"id": "c2", "from": "gems", "to": "gold", "cost": 10.0, "output": 20.0, "rate_limit": 2},
+        ],
+        "feedback_edges": [],
+    }
+    res = simulate_economy(graph, turns=10, runs=20, seed=5)
+    assert res["status"] == "fail"
+    assert len(res["arbitrage_loops"]) >= 1
+    assert "DR-03" in [r["code"] for r in res["redlines"]]
+
+
+# ---------------------------------------------------------------------------
+# 6. pacing-curve Subcommand & Module (5 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_pacing_curve_healthy_example_passes_and_emits_svg() -> None:
+    from design_eval.pacing_curve import analyze_pacing, render_pacing_svg
+
+    doc = json.loads((TEMPLATES_DIR / "pacing-timeline.example.json").read_text(encoding="utf-8"))
+    res = analyze_pacing(doc)
+    assert res["status"] == "pass"
+    assert res["redlines"] == []
+    assert 0.15 <= res["relief_ratio"] <= 0.25
+    assert res["max_continuous_high_pressure_s"] <= 120.0
+    assert res["dead_wait_ratio"] == 0.0
+    assert res["persona_gradient"]["monotonic_ok"] is True
+
+    svg = render_pacing_svg(doc, res)
+    assert svg.startswith("<svg")
+    assert "</svg>" in svg
+
+
+def test_pacing_curve_slow_hook_triggers_dr06() -> None:
+    from design_eval.pacing_curve import analyze_pacing
+
+    doc = json.loads((TEMPLATES_DIR / "pacing-timeline.example.json").read_text(encoding="utf-8"))
+    doc["first_feedback_hook_s"] = 28.0
+    res = analyze_pacing(doc)
+    assert "DR-06" in [r["code"] for r in res["redlines"]]
+
+
+def test_pacing_curve_continuous_high_pressure_triggers_dr06() -> None:
+    from design_eval.pacing_curve import analyze_pacing
+
+    doc = {
+        "genre": "action",
+        "first_feedback_hook_s": 8.0,
+        "total_duration_s": 180.0,
+        "segments": [
+            {"start_s": 0, "end_s": 15, "phase": "hook", "intensity": 40, "label": "hook"},
+            {"start_s": 15, "end_s": 165, "phase": "peak", "intensity": 88, "label": "endless grind"},
+            {"start_s": 165, "end_s": 180, "phase": "relief", "intensity": 20, "label": "end"},
+        ],
+    }
+    res = analyze_pacing(doc)
+    assert res["max_continuous_high_pressure_s"] == 150.0
+    assert "DR-06" in [r["code"] for r in res["redlines"]]
+
+
+def test_pacing_curve_dead_wait_over_15pct_triggers_dr06() -> None:
+    from design_eval.pacing_curve import analyze_pacing
+
+    doc = {
+        "genre": "action",
+        "first_feedback_hook_s": 8.0,
+        "total_duration_s": 200.0,
+        "segments": [
+            {"start_s": 0, "end_s": 15, "phase": "hook", "intensity": 35, "label": "hook"},
+            {"start_s": 15, "end_s": 80, "phase": "peak", "intensity": 75, "label": "wave 1"},
+            {"start_s": 80, "end_s": 120, "phase": "dead_wait", "intensity": 5, "label": "empty wait"},
+            {"start_s": 120, "end_s": 170, "phase": "peak", "intensity": 85, "label": "wave 2"},
+            {"start_s": 170, "end_s": 200, "phase": "relief", "intensity": 20, "label": "shop"},
+        ],
+    }
+    res = analyze_pacing(doc)
+    assert res["dead_wait_ratio"] == 0.2
+    assert "DR-06" in [r["code"] for r in res["redlines"]]
+
+
+def test_pacing_curve_inverted_persona_gradient_warns() -> None:
+    from design_eval.pacing_curve import analyze_pacing
+
+    doc = json.loads((TEMPLATES_DIR / "pacing-timeline.example.json").read_text(encoding="utf-8"))
+    doc["personas"] = {
+        "novice": {"win_rate": 0.65, "runs": 10},
+        "mid": {"win_rate": 0.40, "runs": 10},
+        "skilled": {"win_rate": 0.30, "runs": 10},
+        "learner": {"win_rate": 0.50, "runs": 10},
+    }
+    res = analyze_pacing(doc)
+    assert res["persona_gradient"]["monotonic_ok"] is False
+    assert len(res["warnings"]) >= 1
+
+
+# ---------------------------------------------------------------------------
+# 7. score Subcommand & Module (5 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_score_ai_cap_4_5_without_calibration() -> None:
+    from design_eval.schema import ALL_DIMS
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "action",
+        "calibrated": False,
+        "dimensions": {d: {"score": 5.0, "evidence": "E3"} for d in ALL_DIMS},
+    }
+    res = score_design(payload)
+    assert res["weighted"]["total"] == 4.5
+    assert res["ai_capped"] is True
+    for d in ALL_DIMS:
+        assert res["dimensions"][d]["effective_score"] == 4.5
+
+
+def test_score_human_calibration_unlocks_5_0() -> None:
+    from design_eval.schema import ALL_DIMS
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "action",
+        "calibrated": True,
+        "human_playtesters": 3,
+        "dimensions": {d: {"score": 5.0, "evidence": "E3"} for d in ALL_DIMS},
+    }
+    res = score_design(payload)
+    assert res["weighted"]["total"] == 5.0
+    assert res["ai_capped"] is False
+
+
+def test_score_evidence_caps_e1_e2_e3() -> None:
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "action",
+        "calibrated": True,
+        "dimensions": {
+            "F1": {"score": 5.0, "evidence": "E1"},
+            "F2": {"score": 5.0, "evidence": "E2"},
+            "F3": {"score": 5.0, "evidence": "E3"},
+            "F4": {"score": 4.0, "evidence": "E3"},
+            "F5": {"score": 4.0, "evidence": "E3"},
+            "F6": {"score": 4.0, "evidence": "E3"},
+            "F7": {"score": 4.0, "evidence": "E3"},
+            "F8": {"score": 4.0, "evidence": "E3"},
+        },
+    }
+    res = score_design(payload)
+    assert res["dimensions"]["F1"]["effective_score"] == 3.5
+    assert res["dimensions"]["F2"]["effective_score"] == 4.5
+    assert res["dimensions"]["F3"]["effective_score"] == 5.0
+
+
+def test_score_honest_untested_renormalization() -> None:
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "action",
+        "calibrated": False,
+        "dimensions": {
+            "F1": {"score": 4.0, "evidence": "E2"},
+            "F2": {"score": None, "evidence": "E0"},
+            "F3": {"score": 4.0, "evidence": "E2"},
+            "F4": {"score": 4.0, "evidence": "E2"},
+            "F5": {"score": 4.0, "evidence": "E2"},
+            "F6": {"score": 4.0, "evidence": "E2"},
+            "F7": {"score": 4.0, "evidence": "E2"},
+            "F8": {"score": None, "evidence": "E0"},
+        },
+    }
+    res = score_design(payload)
+    assert res["dimensions"]["F2"]["effective_score"] is None
+    assert res["dimensions"]["F8"]["effective_score"] is None
+    assert res["weighted"]["complete"] is False
+    assert res["weighted"]["total"] is None
+    assert res["weighted"]["partial_renormalized"] == 4.0
+    assert res["weighted"]["tested_weight"] == 75
+    assert res["status"] == "untested"
+
+
+def test_score_aggregates_blocking_redlines() -> None:
+    from design_eval.schema import ALL_DIMS
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "action",
+        "calibrated": False,
+        "dimensions": {d: {"score": 4.2, "evidence": "E2"} for d in ALL_DIMS},
+    }
+    choice_audit_bad = {
+        "redlines": [{"code": "DR-02", "severity": "P0", "blocking": True, "detail": "dominant 88%"}]
+    }
+    res = score_design(payload, audit_reports=[choice_audit_bad])
+    assert res["status"] == "fail"
+    assert "DR-02" in [r["code"] for r in res["blocking_redlines"]]
+
+
+# ---------------------------------------------------------------------------
+# 8. prescribe, tasks, report, route & End-to-End CLI (8 tests)
+# ---------------------------------------------------------------------------
+
+
+def test_prescribe_from_playtest_fixtures_produces_prescriptions_and_md() -> None:
+    from design_eval.prescribe import build_prescriptions, render_advice_markdown
+
+    merged = json.loads((FIXTURE_DIR / "merged.json").read_text(encoding="utf-8"))
+    metrics = json.loads((FIXTURE_DIR / "metrics.json").read_text(encoding="utf-8"))
+    findings = json.loads((FIXTURE_DIR / "findings.json").read_text(encoding="utf-8"))
+    video = json.loads((FIXTURE_DIR / "video-score.json").read_text(encoding="utf-8"))
+
+    res = build_prescriptions(
+        playtest_scores=merged,
+        playtest_metrics=metrics,
+        playtest_findings=findings,
+        playtest_video=video,
+        genre="action",
+    )
+    items = res["prescriptions"]
+    assert len(items) >= 6
+
+    repos_hit = {it["five_repo_route"]["repo"] for it in items}
+    assert "game-design-guide" in repos_hit
+    assert "game-hit-feel-guide" in repos_hit
+    assert "game-ui-guide" in repos_hit
+
+    design_items = [it for it in items if it["five_repo_route"]["repo"] == "game-design-guide"]
+    assert len(design_items) >= 5
+    all_lenses = {lens["name"] for it in design_items for lens in it["theory_lenses"]}
+    assert {"Koster", "Schell", "Sid Meier", "Hodent"}.issubset(all_lenses)
+
+    for it in design_items:
+        assert it["id"].startswith("GD")
+        assert len(it["mechanism_changes"]) >= 1
+        assert it["numeric_starting_band"]
+        assert len(it["side_effect_guardrails"]) >= 1
+        assert it["minimal_greybox_experiment"]["metric"]
+        assert it["evidence_status"] in {"confirmed", "assumed", "unknown"}
+
+    md = render_advice_markdown(res)
+    assert "# 游戏设计诊断与改造处方" in md
+    assert "Koster" in md or "Schell" in md
+    assert "game-hit-feel-guide" in md
+
+
+def test_prescribe_from_design_score_only() -> None:
+    from design_eval.prescribe import build_prescriptions
+    from design_eval.scorer import score_design
+
+    payload = {
+        "genre": "management",
+        "calibrated": False,
+        "dimensions": {
+            "F1": {"score": 4.2, "evidence": "E2"},
+            "F2": {"score": 4.1, "evidence": "E2"},
+            "F3": {"score": 3.0, "evidence": "E2", "note": "核心经营规则与休闲定位冲突"},
+            "F4": {"score": 3.2, "evidence": "E2"},
+            "F5": {"score": 4.0, "evidence": "E2"},
+            "F6": {"score": 4.0, "evidence": "E2"},
+            "F7": {"score": 4.1, "evidence": "E2"},
+            "F8": {"score": 2.5, "evidence": "E2", "note": "后期金币通胀 8 倍无消耗漏"},
+        },
+    }
+    ds = score_design(payload)
+    res = build_prescriptions(design_score=ds, genre="management")
+    design_dims = {d for it in res["prescriptions"] for d in it["design_dims"]}
+    assert {"F3", "F4", "F8"}.issubset(design_dims)
+
+
+def test_prescribe_genre_aware_differentiation() -> None:
+    from design_eval.prescribe import build_prescriptions
+
+    base_scores = {
+        "dimensions": {
+            "D6": {"effective_score": 2.6, "evidence_level": "E2"},
+            "D8": {"effective_score": 2.8, "evidence_level": "E2"},
+        }
+    }
+    act = build_prescriptions(playtest_scores=base_scores, genre="action")
+    card = build_prescriptions(playtest_scores=base_scores, genre="card-rpg")
+    act_text = " ".join(c for it in act["prescriptions"] for c in it["mechanism_changes"])
+    card_text = " ".join(c for it in card["prescriptions"] for c in it["mechanism_changes"])
+    assert act_text != card_text
+    assert "牌" in card_text or "费用" in card_text or "抽牌" in card_text
+
+
+def test_tasks_generates_gd_cards_with_tristate_and_no_overwrite(tmp_path: Path) -> None:
+    from design_eval.prescribe import build_prescriptions
+    from design_eval.tasks import generate_task_cards
+
+    merged = json.loads((FIXTURE_DIR / "merged.json").read_text(encoding="utf-8"))
+    findings = json.loads((FIXTURE_DIR / "findings.json").read_text(encoding="utf-8"))
+    presc = build_prescriptions(playtest_scores=merged, playtest_findings=findings, genre="action")
+
+    out_dir = tmp_path / "tasks"
+    r1 = generate_task_cards(presc, out_dir)
+    assert len(r1["written"]) >= 4
+    first_card = Path(r1["written"][0])
+    assert first_card.name == "GD01.md"
+    content = first_card.read_text(encoding="utf-8")
+    assert "confirmed" in content and "assumed" in content and "unknown" in content
+    assert "最小灰盒验证实验" in content
+
+    # Second run without --force skips existing files
+    r2 = generate_task_cards(presc, out_dir, force=False)
+    assert r2["written"] == []
+    assert len(r2["skipped"]) == len(r1["written"])
+
+    # Third run with --force overwrites
+    r3 = generate_task_cards(presc, out_dir, force=True)
+    assert len(r3["written"]) == len(r1["written"])
+
+
+def test_report_generates_fixed_8_sections() -> None:
+    from design_eval.prescribe import build_prescriptions
+    from design_eval.report import generate_report
+    from design_eval.scorer import score_design
+
+    ev = json.loads((TEMPLATES_DIR / "design-evidence.example.json").read_text(encoding="utf-8"))
+    ds = score_design(ev)
+    merged = json.loads((FIXTURE_DIR / "merged.json").read_text(encoding="utf-8"))
+    presc = build_prescriptions(playtest_scores=merged, design_score=ds, genre="action")
+
+    md = generate_report(design_score=ds, prescriptions=presc)
+    for idx in range(1, 9):
+        assert f"## {idx}." in md
+
+
+def test_route_subcommand_five_repos() -> None:
+    from design_eval.prescribe import route_five_repos
+
+    r_hit = route_five_repos(dims=["D3"])
+    assert r_hit["primary_repo"] == "game-hit-feel-guide"
+
+    r_ui = route_five_repos(dims=["D11A.A5"])
+    assert r_ui["primary_repo"] == "game-ui-guide"
+
+    r_dev = route_five_repos(dims=["D12"], finding_type="B")
+    assert r_dev["primary_repo"] == "game-dev-guide"
+
+    r_des = route_five_repos(dims=["D6"], finding_type="P0")
+    assert r_des["primary_repo"] == "game-design-guide"
+
+    r_pt = route_five_repos(keywords=["真人校准", "放行门禁"])
+    assert r_pt["primary_repo"] == "game-playtest-guide"
+
+
+def test_cli_all_10_subcommands_support_out_and_self_test(tmp_path: Path) -> None:
+    from design_eval.cli import main as cli_main
+
+    assert cli_main(["--self-test"]) == 0
+
+    b_out = tmp_path / "brief.json"
+    assert cli_main(["brief", str(TEMPLATES_DIR / "design-brief.example.json"), "--out", str(b_out)]) == 0
+    assert b_out.is_file()
+
+    l_out = tmp_path / "loop.json"
+    assert cli_main(["loop-audit", str(TEMPLATES_DIR / "loop-spec.example.json"), "--out", str(l_out)]) == 0
+    assert l_out.is_file()
+
+    c_out = tmp_path / "choice.json"
+    assert cli_main(["choice-audit", str(TEMPLATES_DIR / "choice-table.example.json"), "--out", str(c_out)]) == 0
+    assert c_out.is_file()
+
+    e_out = tmp_path / "econ.json"
+    assert (
+        cli_main(
+            [
+                "economy-sim",
+                str(TEMPLATES_DIR / "economy-graph.example.json"),
+                "--turns",
+                "15",
+                "--runs",
+                "40",
+                "--seed",
+                "42",
+                "--out",
+                str(e_out),
+            ]
+        )
+        == 0
+    )
+    assert e_out.is_file()
+
+    p_out = tmp_path / "pacing.json"
+    p_svg = tmp_path / "pacing.svg"
+    assert (
+        cli_main(
+            [
+                "pacing-curve",
+                str(TEMPLATES_DIR / "pacing-timeline.example.json"),
+                "--svg",
+                str(p_svg),
+                "--out",
+                str(p_out),
+            ]
+        )
+        == 0
+    )
+    assert p_out.is_file() and p_svg.is_file()
+
+    s_out = tmp_path / "score.json"
+    assert (
+        cli_main(
+            [
+                "score",
+                str(TEMPLATES_DIR / "design-evidence.example.json"),
+                "--brief",
+                str(b_out),
+                "--loop",
+                str(l_out),
+                "--choice",
+                str(c_out),
+                "--economy",
+                str(e_out),
+                "--pacing",
+                str(p_out),
+                "--out",
+                str(s_out),
+            ]
+        )
+        == 0
+    )
+    assert s_out.is_file()
+
+    pr_dir = tmp_path / "presc"
+    assert (
+        cli_main(
+            [
+                "prescribe",
+                "--playtest-scores",
+                str(FIXTURE_DIR / "merged.json"),
+                "--playtest-metrics",
+                str(FIXTURE_DIR / "metrics.json"),
+                "--playtest-findings",
+                str(FIXTURE_DIR / "findings.json"),
+                "--playtest-video",
+                str(FIXTURE_DIR / "video-score.json"),
+                "--design-score",
+                str(s_out),
+                "--genre",
+                "action",
+                "--out-dir",
+                str(pr_dir),
+            ]
+        )
+        == 0
+    )
+    assert (pr_dir / "design-prescriptions.json").is_file()
+    assert (pr_dir / "design-advice.md").is_file()
+
+    t_dir = tmp_path / "cards"
+    assert (
+        cli_main(
+            ["tasks", str(pr_dir / "design-prescriptions.json"), "--out", str(t_dir)]
+        )
+        == 0
+    )
+    assert (t_dir / "GD01.md").is_file()
+
+    rep_out = tmp_path / "report.md"
+    assert (
+        cli_main(
+            [
+                "report",
+                "--design-score",
+                str(s_out),
+                "--prescriptions",
+                str(pr_dir / "design-prescriptions.json"),
+                "--out",
+                str(rep_out),
+            ]
+        )
+        == 0
+    )
+    assert rep_out.is_file()
+
+    rt_out = tmp_path / "route.json"
+    assert cli_main(["route", "--dims", "D3,D6", "--finding-type", "P0", "--out", str(rt_out)]) == 0
+    assert rt_out.is_file()
+
+
+def test_bundled_single_file_cli_runs_standalone(tmp_path: Path) -> None:
+    bundle_script = TOOLS_DIR / "bundle_skill_cli.py"
+    bundled_cli = tmp_path / "standalone_dir" / "design_eval_cli.py"
+    bundled_cli.parent.mkdir(parents=True, exist_ok=True)
+
+    res_bundle = subprocess.run(
+        [sys.executable, "-B", str(bundle_script), "--out", str(bundled_cli)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_bundle.returncode == 0, res_bundle.stderr
+    assert bundled_cli.is_file()
+
+    # Run standalone in a completely isolated working directory without repo data/
+    iso_dir = tmp_path / "isolated"
+    iso_dir.mkdir()
+    copied_cli = iso_dir / "design_eval_cli.py"
+    shutil.copy2(bundled_cli, copied_cli)
+
+    res_self = subprocess.run(
+        [sys.executable, "-B", str(copied_cli), "--self-test"],
+        cwd=str(iso_dir),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_self.returncode == 0, res_self.stderr + res_self.stdout
+    assert "SELF-TEST OK" in res_self.stdout
+
+    # Also run prescribe standalone using copied fixture
+    out_dir = iso_dir / "out"
+    res_presc = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(copied_cli),
+            "prescribe",
+            "--playtest-scores",
+            str(FIXTURE_DIR / "merged.json"),
+            "--genre",
+            "action",
+            "--out-dir",
+            str(out_dir),
+        ],
+        cwd=str(iso_dir),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_presc.returncode == 0, res_presc.stderr + res_presc.stdout
+    assert (out_dir / "design-prescriptions.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# 9. Dual-Scenario Enhancements (0->1 Export, 4-Skill Routing, Intent Anchor,
+#    Cross-Dim Syndromes, Wave 1-3 & 4-Step Implementation Ladder)
+# ---------------------------------------------------------------------------
+
+
+def test_brief_export_playtest_brief_module_and_cli(tmp_path: Path) -> None:
+    from design_eval.brief import export_playtest_brief
+    from design_eval.cli import main as cli_main
+
+    doc = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    exported = export_playtest_brief(doc)
+    for key in (
+        "game",
+        "round",
+        "tier",
+        "genre_profile",
+        "core_experience",
+        "target_feel",
+        "mda_primary",
+        "locked_at",
+    ):
+        assert key in exported, f"missing key {key}"
+    assert exported["game"] == doc["title"]
+    assert exported["genre_profile"] == "action"
+    assert exported["core_experience"] == doc["core_fantasy"]
+    assert exported["mda_primary"] == ["Challenge", "Sensation"]
+    assert isinstance(exported["target_feel"], list) and len(exported["target_feel"]) >= 2
+
+    out_audit = tmp_path / "brief-audit.json"
+    out_pt = tmp_path / "playtest-brief.json"
+    rc = cli_main(
+        [
+            "brief",
+            str(TEMPLATES_DIR / "design-brief.example.json"),
+            "--export-playtest-brief",
+            str(out_pt),
+            "--out",
+            str(out_audit),
+        ]
+    )
+    assert rc == 0
+    assert out_pt.is_file()
+    pt_doc = json.loads(out_pt.read_text(encoding="utf-8"))
+    assert pt_doc["game"] == doc["title"]
+    assert pt_doc["mda_primary"] == ["Challenge", "Sensation"]
+
+
+def test_rules_and_prescribe_exact_four_skill_routing() -> None:
+    from design_eval.prescribe import build_prescriptions
+    from design_eval.schema import ALL_DIMS, load_rules_json
+
+    rules = load_rules_json()
+    assert rules["five_repo_routing"]["game-design-guide"]["target_skills"] == [
+        "game-design-brief",
+        "game-design-loop",
+        "game-design-balance",
+        "game-design-review",
+    ]
+
+    ds = {
+        "genre": "action",
+        "dimensions": {d: {"effective_score": 2.5, "evidence_level": "E2"} for d in ALL_DIMS},
+    }
+    res = build_prescriptions(design_score=ds, genre="action", rules=rules)
+    by_fdim = {
+        it["design_dims"][0]: it["five_repo_route"]["target_skill"]
+        for it in res["prescriptions"]
+        if it.get("design_dims")
+    }
+    assert by_fdim["F1"] == "game-design-brief -> game-design-loop"
+    assert by_fdim["F3"] == "game-design-brief -> game-design-loop"
+    for fd in ("F2", "F4", "F6", "F7"):
+        assert by_fdim[fd] == "game-design-loop"
+    for fd in ("F5", "F8"):
+        assert by_fdim[fd] == "game-design-balance"
+    for it in res["prescriptions"]:
+        assert "game-design-prescribe" not in it["five_repo_route"]["target_skill"]
+        assert "game-design-audit" not in it["five_repo_route"]["target_skill"]
+
+
+def test_prescribe_intent_anchor_from_playtest_and_design_briefs(tmp_path: Path) -> None:
+    from design_eval.cli import main as cli_main
+    from design_eval.prescribe import build_prescriptions, render_advice_markdown
+
+    pt_brief = {
+        "game": "Arena Dodge v0.1",
+        "round": "r1",
+        "tier": "L1",
+        "genre_profile": "action",
+        "core_experience": "在不断加压的竞技场里边走位边反击，撑过 60 秒",
+        "target_feel": ["利落", "有分量", "有预兆"],
+    }
+    design_brief = json.loads((TEMPLATES_DIR / "design-brief.example.json").read_text(encoding="utf-8"))
+    merged = json.loads((FIXTURE_DIR / "merged.json").read_text(encoding="utf-8"))
+
+    res = build_prescriptions(
+        playtest_scores=merged,
+        playtest_brief=pt_brief,
+        design_brief=design_brief,
+        genre="action",
+    )
+    anchor = res["intent_anchor"]
+    assert anchor["core_experience"] == pt_brief["core_experience"]
+    assert anchor["target_feel"] == ["利落", "有分量", "有预兆"]
+    assert anchor["mda_primary"] == ["Challenge", "Sensation"]
+
+    md = render_advice_markdown(res)
+    assert "立项初心锚定" in md
+    assert pt_brief["core_experience"] in md
+    assert "利落" in md
+
+    pt_brief_path = tmp_path / "brief.json"
+    pt_brief_path.write_text(json.dumps(pt_brief, ensure_ascii=False), encoding="utf-8")
+    out_dir = tmp_path / "out_anchor"
+    rc = cli_main(
+        [
+            "prescribe",
+            "--playtest-scores",
+            str(FIXTURE_DIR / "merged.json"),
+            "--playtest-brief",
+            str(pt_brief_path),
+            "--design-brief",
+            str(TEMPLATES_DIR / "design-brief.example.json"),
+            "--genre",
+            "action",
+            "--out-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    saved = json.loads((out_dir / "design-prescriptions.json").read_text(encoding="utf-8"))
+    assert saved["intent_anchor"]["core_experience"] == pt_brief["core_experience"]
+    assert "立项初心锚定" in (out_dir / "design-advice.md").read_text(encoding="utf-8")
+
+
+def test_prescribe_diagnose_four_cross_dim_syndromes() -> None:
+    from design_eval.prescribe import build_prescriptions, diagnose_syndromes
+
+    pt_all_low = {
+        "dimensions": {
+            "D1": {"effective_score": 2.8, "evidence_level": "E3"},
+            "D2": {"effective_score": 2.8, "evidence_level": "E3"},
+            "D4": {"effective_score": 2.9, "evidence_level": "E3"},
+            "D5": {"effective_score": 2.0, "evidence_level": "E3"},
+            "D6": {"effective_score": 2.4, "evidence_level": "E2"},
+            "D7": {"effective_score": 1.8, "evidence_level": "E3"},
+            "D8": {"effective_score": 1.5, "evidence_level": "E3"},
+            "D9": {"effective_score": 2.0, "evidence_level": "E3"},
+            "D10": {"effective_score": 2.0, "evidence_level": "E2"},
+        }
+    }
+    syns = diagnose_syndromes(playtest_scores=pt_all_low)
+    ids = {s["id"] for s in syns}
+    assert {"SYN-01", "SYN-02", "SYN-03", "SYN-04"}.issubset(ids)
+    for s in syns:
+        assert s["name"] and s["diagnosis"] and s["leverage_fix"]
+        assert len(s["triggered_dims"]) >= 2
+
+    res = build_prescriptions(playtest_scores=pt_all_low, genre="action")
+    assert {s["id"] for s in res["syndromes"]} >= {"SYN-01", "SYN-02", "SYN-03", "SYN-04"}
+
+
+def test_prescribe_waves_strategic_direction_four_steps_and_tasks_render(tmp_path: Path) -> None:
+    from design_eval.prescribe import build_prescriptions, render_advice_markdown
+    from design_eval.schema import ALL_DIMS
+    from design_eval.tasks import generate_task_cards
+
+    ds = {
+        "genre": "action",
+        "dimensions": {d: {"effective_score": 2.6, "evidence_level": "E2"} for d in ALL_DIMS},
+    }
+    pt_scores = {
+        "dimensions": {
+            "D1": {"effective_score": 2.9, "evidence_level": "E3"},
+            "D2": {"effective_score": 2.7, "evidence_level": "E3"},
+            "D4": {"effective_score": 3.0, "evidence_level": "E3"},
+            "D5": {"effective_score": 2.1, "evidence_level": "E3"},
+            "D6": {"effective_score": 2.4, "evidence_level": "E2"},
+            "D7": {"effective_score": 2.0, "evidence_level": "E3"},
+            "D8": {"effective_score": 1.8, "evidence_level": "E3"},
+            "D9": {"effective_score": 2.2, "evidence_level": "E3"},
+            "D10": {"effective_score": 2.3, "evidence_level": "E2"},
+        }
+    }
+    res = build_prescriptions(playtest_scores=pt_scores, design_score=ds, genre="action")
+
+    expected_waves = {
+        "F1": "Wave 1: 核心循环与体验止血",
+        "F2": "Wave 1: 核心循环与体验止血",
+        "F3": "Wave 1: 核心循环与体验止血",
+        "F4": "Wave 2: 有趣决策与构筑变奏",
+        "F6": "Wave 2: 有趣决策与构筑变奏",
+        "F7": "Wave 2: 有趣决策与构筑变奏",
+        "F5": "Wave 3: 心流曲线与长线留存",
+        "F8": "Wave 3: 心流曲线与长线留存",
+    }
+    for it in res["prescriptions"]:
+        assert it["iteration_wave"]
+        assert it["strategic_direction"]
+        steps = it["implementation_steps"]
+        assert isinstance(steps, list) and len(steps) == 4
+        for idx, st in enumerate(steps, start=1):
+            assert st["step"] == idx
+            assert st["layer"] and st["detail"]
+        if it.get("design_dims"):
+            fd = it["design_dims"][0]
+            assert it["iteration_wave"] == expected_waves[fd]
+
+    md = render_advice_markdown(res)
+    assert "联合症候群诊断" in md
+    assert "Wave 1: 核心循环与体验止血" in md
+    assert "Wave 2: 有趣决策与构筑变奏" in md
+    assert "Wave 3: 心流曲线与长线留存" in md
+    assert "Step 1" in md and "Step 4" in md
+    assert "report --previous-merged" in md
+
+    cards_dir = tmp_path / "cards"
+    r_cards = generate_task_cards(res, cards_dir, project_dir="sample-game", force=True)
+    assert len(r_cards["written"]) >= 8
+    card_txt = Path(r_cards["written"][0]).read_text(encoding="utf-8")
+    assert "迭代波次" in card_txt
+    assert "改进大方向" in card_txt
+    assert "Step 1" in card_txt and "Step 4" in card_txt
+    assert "report --previous-merged" in card_txt
+
+
+def test_four_skills_md_line_limit_and_dual_scenario_contracts() -> None:
+    import re
+
+    skills_root = REPO_ROOT / "skills"
+    skill_names = (
+        "game-design-brief",
+        "game-design-loop",
+        "game-design-balance",
+        "game-design-review",
+    )
+    for name in skill_names:
+        skill_md = skills_root / name / "SKILL.md"
+        text = skill_md.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        assert len(lines) <= 55, f"{name}/SKILL.md has {len(lines)} lines (>55)"
+        assert "../../" not in text
+        front = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+        assert front is not None
+        keys = [
+            ln.split(":", 1)[0].strip()
+            for ln in front.group(1).splitlines()
+            if ln and not ln.startswith(" ")
+        ]
+        assert set(keys) == {"name", "description"}
+
+    brief_txt = (skills_root / "game-design-brief" / "SKILL.md").read_text(encoding="utf-8")
+    assert "--export-playtest-brief" in brief_txt
+    review_txt = (skills_root / "game-design-review" / "SKILL.md").read_text(encoding="utf-8")
+    assert "--playtest-brief" in review_txt
+    assert "Wave 1" in review_txt or "三波次" in review_txt
+    assert "Step 1" in review_txt or "四层施工" in review_txt
+

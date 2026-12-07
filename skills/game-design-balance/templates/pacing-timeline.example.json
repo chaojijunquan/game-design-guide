@@ -1,0 +1,23 @@
+{
+  "title": "Arena Dodge 5-Minute Pacing & Flow Timeline",
+  "genre": "action",
+  "first_feedback_hook_s": 8.0,
+  "total_duration_s": 300.0,
+  "segments": [
+    {"start_s": 0, "end_s": 15, "phase": "hook", "intensity": 35, "label": "首波脆皮怪与首次擦弹充能"},
+    {"start_s": 15, "end_s": 55, "phase": "pressure", "intensity": 55, "label": "第一波双线杂兵加压"},
+    {"start_s": 55, "end_s": 70, "phase": "relief", "intensity": 20, "label": "波次间隙三选一遗物喘息"},
+    {"start_s": 70, "end_s": 125, "phase": "peak", "intensity": 72, "label": "冲锋怪引入与弹幕交叉峰"},
+    {"start_s": 125, "end_s": 145, "phase": "relief", "intensity": 22, "label": "补给商店与构筑确认谷"},
+    {"start_s": 145, "end_s": 210, "phase": "peak", "intensity": 84, "label": "中段精英怪混合波高潮"},
+    {"start_s": 210, "end_s": 235, "phase": "relief", "intensity": 25, "label": "战前整备与核心遗物成型"},
+    {"start_s": 235, "end_s": 290, "phase": "boss", "intensity": 95, "label": "终局 Boss 两阶段决战"},
+    {"start_s": 290, "end_s": 300, "phase": "relief", "intensity": 30, "label": "结算高光回放与一键重开"}
+  ],
+  "personas": {
+    "novice": {"win_rate": 0.10, "runs": 10},
+    "mid": {"win_rate": 0.24, "runs": 10},
+    "skilled": {"win_rate": 0.70, "runs": 10},
+    "learner": {"win_rate": 0.48, "runs": 10}
+  }
+}

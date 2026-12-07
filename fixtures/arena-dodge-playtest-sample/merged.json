@@ -1,0 +1,37 @@
+{
+  "title": "Arena Dodge Sample R1",
+  "genre": "action",
+  "scoring_version": "v2.1-art-first",
+  "calibrated": false,
+  "dimensions": {
+    "D1": {"raw_score": 2.5, "effective_score": 2.5, "evidence_level": "E3", "deduction_note": "开场 38 秒才触发首个有反馈成果，新手盲玩卡在说明弹窗"},
+    "D2": {"raw_score": 4.2, "effective_score": 4.2, "evidence_level": "E3", "deduction_note": "输入响应 1.5 帧，无吞键"},
+    "D3": {"raw_score": 3.0, "effective_score": 3.0, "evidence_level": "E2", "deduction_note": "命中无顿帧与闪白，轻重击同音"},
+    "D4": {"raw_score": 2.8, "effective_score": 2.8, "evidence_level": "E3", "deduction_note": "冲锋怪前摇仅 0.2s，不公平死亡占比 18%"},
+    "D5": {"raw_score": 3.0, "effective_score": 3.0, "evidence_level": "E3", "deduction_note": "中档首通率 2%，第 2 分钟陡坡团灭"},
+    "D6": {"raw_score": 2.4, "effective_score": 2.4, "evidence_level": "E3", "deduction_note": "86% 局全程绕边缘放风筝，冲刺脉冲无人使用"},
+    "D7": {"raw_score": 2.9, "effective_score": 2.9, "evidence_level": "E2", "deduction_note": "前 5 分钟仅换色加血小怪重复 140 秒"},
+    "D8": {"raw_score": 2.6, "effective_score": 2.6, "evidence_level": "E2", "deduction_note": "升级池 80% 为 +5% 攻击/移速纯数值填充"},
+    "D9": {"raw_score": 3.1, "effective_score": 3.1, "evidence_level": "E3", "deduction_note": "连续高压 155 秒无喘息谷，波次后空等 22%"},
+    "D10": {"raw_score": 3.2, "effective_score": 3.2, "evidence_level": "E2", "deduction_note": "结算页仅显示 Game Over，无差距提示与局外解锁"},
+    "D11A": {
+      "raw_score": 3.6,
+      "effective_score": 3.6,
+      "evidence_level": "E2",
+      "subanchors": {
+        "A1": {"effective_score": 4.0},
+        "A2": {"effective_score": 3.8},
+        "A3": {"effective_score": 4.0},
+        "A4": {"effective_score": 3.7},
+        "A5": {"effective_score": 2.8},
+        "A6": {"effective_score": 3.5}
+      }
+    },
+    "D11B": {"raw_score": 4.0, "effective_score": 4.0, "evidence_level": "E2"},
+    "D12": {"raw_score": 4.5, "effective_score": 4.5, "evidence_level": "E3"}
+  },
+  "weighted": {
+    "total": 3.31,
+    "total_display": 3.31
+  }
+}

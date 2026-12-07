@@ -1,0 +1,25 @@
+{
+  "profile": "default",
+  "genre": "action",
+  "scoring_version": "design-v1.0-fun-first",
+  "quality_bar": 4.0,
+  "ai_cap": 4.5,
+  "require_human_calibration_for_5": true,
+  "thresholds": {
+    "max_mda_targets": 3,
+    "max_unchunked_concepts_30s": 3,
+    "max_tutorial_words_per_step": 45,
+    "min_elegance_ratio": 1.5,
+    "dominant_warn_share": 0.65,
+    "dominant_block_share": 0.80,
+    "min_normalized_entropy": 0.70,
+    "min_keystone_ratio": 0.30,
+    "max_deadlock_rate": 0.15,
+    "max_inflation_ratio": 5.0,
+    "max_hook_s": 15.0,
+    "relief_ratio_min": 0.15,
+    "relief_ratio_max": 0.25,
+    "max_continuous_high_pressure_s": 120.0,
+    "max_dead_wait_ratio": 0.15
+  }
+}

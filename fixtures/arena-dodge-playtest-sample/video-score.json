@@ -1,0 +1,17 @@
+{
+  "hit_feel_scorecard": {
+    "applicable": true,
+    "items": {
+      "E1": {"score": 2.5, "note": "命中目标无闪白帧"},
+      "E2": {"score": 2.0, "note": "脉冲清屏无顿帧停顿"},
+      "E5": {"score": 3.0, "note": "轻重击复用同一音效"}
+    }
+  },
+  "dynamic_scorecard": {
+    "metrics": {
+      "M1": {"score": 4.5, "note": "无冻帧"},
+      "M4": {"score": 4.0, "note": "静止面积 32%"}
+    }
+  },
+  "blocking_redlines": []
+}

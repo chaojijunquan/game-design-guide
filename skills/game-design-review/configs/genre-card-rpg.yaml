@@ -1,0 +1,20 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-card-rpg",
+  "genre": "card-rpg",
+  "thresholds": {
+    "max_hook_s": 30.0,
+    "relief_ratio_min": 0.15,
+    "relief_ratio_max": 0.30,
+    "max_continuous_high_pressure_s": 150.0,
+    "min_keystone_ratio": 0.40,
+    "min_elegance_ratio": 1.8,
+    "max_inflation_ratio": 4.5
+  },
+  "persona_win_rate_bands": {
+    "novice": [0.05, 0.25],
+    "mid": [0.15, 0.45],
+    "skilled": [0.55, 0.90],
+    "learner": [0.35, 0.70]
+  }
+}

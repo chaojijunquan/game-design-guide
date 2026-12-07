@@ -1,0 +1,90 @@
+{
+  "title": "Arena Dodge Choice & Build Synergy Table",
+  "genre": "action",
+  "decision_points": [
+    {
+      "id": "DP-01",
+      "name": "第一波核心遗物三选一",
+      "cadence_s": 35,
+      "options": [
+        {
+          "id": "OPT-GRAZE-NOVA",
+          "name": "擦弹雷环（擦弹 3 次自动放电）",
+          "pick_rate": 0.38,
+          "win_rate": 0.56,
+          "cost_or_risk": "必须主动贴近敌弹，容错窗口收窄",
+          "upside": "高频范围清杂与快速充能",
+          "situational_edge": "弹幕密集波次收益最高"
+        },
+        {
+          "id": "OPT-DASH-MINE",
+          "name": "冲刺残影雷（冲刺起点留下延时爆弹）",
+          "pick_rate": 0.34,
+          "win_rate": 0.54,
+          "cost_or_risk": "依赖引怪踩雷走位，爆发滞后 1.2s",
+          "upside": "对冲锋精英与 Boss 单体破防极强",
+          "situational_edge": "近战追击怪为主时收益最高"
+        },
+        {
+          "id": "OPT-SHIELD-REFLECT",
+          "name": "折光护盾（消耗 50% 充能反弹致命一击）",
+          "pick_rate": 0.28,
+          "win_rate": 0.51,
+          "cost_or_risk": "牺牲清屏脉冲频率，拖慢击杀速度",
+          "upside": "大幅提升高压失误容错并反伤远程怪",
+          "situational_edge": "残血保底或远程交叉火力波次最优"
+        }
+      ]
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "UP-01",
+      "name": "擦弹雷环",
+      "kind": "keystone",
+      "tags": ["graze", "lightning"],
+      "synergy_targets": ["UP-02", "UP-04"],
+      "alters_decision_space": true
+    },
+    {
+      "id": "UP-02",
+      "name": "冲刺残影雷",
+      "kind": "keystone",
+      "tags": ["dash", "explosion"],
+      "synergy_targets": ["UP-01", "UP-03"],
+      "alters_decision_space": true
+    },
+    {
+      "id": "UP-03",
+      "name": "折光护盾",
+      "kind": "keystone",
+      "tags": ["shield", "graze"],
+      "synergy_targets": ["UP-02", "UP-04"],
+      "alters_decision_space": true
+    },
+    {
+      "id": "UP-04",
+      "name": "超载脉动（满槽延迟 1s 伤害翻倍但自燃扣盾）",
+      "kind": "keystone",
+      "tags": ["pulse", "lightning"],
+      "synergy_targets": ["UP-01", "UP-03"],
+      "alters_decision_space": true
+    },
+    {
+      "id": "UP-05",
+      "name": "冲刺冷却 -15%",
+      "kind": "utility",
+      "tags": ["dash"],
+      "synergy_targets": ["UP-02"],
+      "alters_decision_space": false
+    },
+    {
+      "id": "UP-06",
+      "name": "基础伤害 +10%",
+      "kind": "stat_filler",
+      "tags": ["damage"],
+      "synergy_targets": [],
+      "alters_decision_space": false
+    }
+  ]
+}

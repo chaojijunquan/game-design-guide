@@ -1,0 +1,20 @@
+{
+  "extends": "design-default.yaml",
+  "profile": "genre-management",
+  "genre": "management",
+  "thresholds": {
+    "max_hook_s": 30.0,
+    "relief_ratio_min": 0.15,
+    "relief_ratio_max": 0.30,
+    "max_continuous_high_pressure_s": 180.0,
+    "min_keystone_ratio": 0.30,
+    "min_elegance_ratio": 1.5,
+    "max_inflation_ratio": 4.0
+  },
+  "persona_win_rate_bands": {
+    "novice": [0.20, 0.55],
+    "mid": [0.60, 0.85],
+    "skilled": [0.80, 0.98],
+    "learner": [0.65, 0.90]
+  }
+}

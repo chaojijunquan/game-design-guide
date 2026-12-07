@@ -1,0 +1,82 @@
+{
+  "title": "Arena Dodge Prototype",
+  "genre": "action",
+  "core_fantasy": "在高频弹幕与冲锋怪潮中靠走位擦弹积蓄反击能量，一击清屏翻盘",
+  "target_session_min": 5,
+  "mda": {
+    "primary": ["Challenge", "Sensation"],
+    "secondary": ["Expression"],
+    "explicit_mode_separation": false,
+    "mechanics_to_aesthetics": [
+      {
+        "mechanic": "擦弹充能槽（靠近敌弹自动积蓄反击脉冲）",
+        "dynamic": "鼓励贴脸高风险走位换取爆发清屏",
+        "aesthetic": "Challenge",
+        "supports_target": true,
+        "conflicts_with": []
+      },
+      {
+        "mechanic": "冲刺无敌帧与命中顿帧清屏波",
+        "dynamic": "高速闪避后瞬间爆发释放紧张感",
+        "aesthetic": "Sensation",
+        "supports_target": true,
+        "conflicts_with": []
+      },
+      {
+        "mechanic": "波次三选一质变遗物（改变冲刺/脉冲形态）",
+        "dynamic": "每局演化出闪避爆破、贴脸吸血或延时陷阱流派",
+        "aesthetic": "Expression",
+        "supports_target": true,
+        "conflicts_with": []
+      }
+    ]
+  },
+  "atomic_verbs": [
+    {
+      "verb": "冲刺闪避",
+      "prep": "观察敌人红圈前摇 0.7s 并预判落点",
+      "action": "按下方向+冲刺键穿过弹幕缝隙",
+      "outcome": "触发 180ms 无敌帧并获得擦弹充能 +20%",
+      "feedback": "残影拖尾 + 擦弹火花 + 递增音高提示音"
+    },
+    {
+      "verb": "脉冲反击",
+      "prep": "充能槽满 100% 时拉怪聚堆",
+      "action": "释放清屏脉冲波",
+      "outcome": "清除半径内敌弹并击退击杀小怪，掉落遗物能量",
+      "feedback": "4 帧顿帧 + 冲击波扩散 + 低频重击音效"
+    }
+  ],
+  "concentric_loops": {
+    "micro_30s": {
+      "goal": "擦弹充能并释放一次脉冲反击清屏",
+      "action": "走位擦弹 -> 聚怪 -> 释放脉冲",
+      "reward": "经验球与连击倍率",
+      "feeds_next": "推动升级槽填满，触发波次构筑三选一"
+    },
+    "meso_3m": {
+      "goal": "凑齐 2-3 个协同质变遗物并击败中段精英",
+      "action": "在波次间取舍高风险进攻或保命构筑",
+      "reward": "解锁核心流派质变与精英宝箱",
+      "feeds_next": "积累局外徽章点数并进入 5 分钟最终 Boss 战"
+    },
+    "macro_30m": {
+      "goal": "解锁新武器模组与更高风险契约，刷新个人通关纪录",
+      "action": "用局外碎片解锁横向新玩法角色/遗物池",
+      "reward": "新增策略维度而非纯数值碾压",
+      "feeds_next": "激发新构筑尝试与主动重开"
+    }
+  },
+  "elegance": {
+    "core_rules_count": 4,
+    "emergent_interactions_count": 9,
+    "examples": [
+      "擦弹充能迫使玩家主动贴近危险源，把躲避与输出合二为一",
+      "冲刺穿怪同时触发落雷与吸血，使同一走位决策服务多重构筑"
+    ]
+  },
+  "non_goals": [
+    "不做冗长世界观过场动画与开局 2 分钟纯文字教学",
+    "不做纯 +5% 攻击力堆积的数值海绵升级池"
+  ]
+}

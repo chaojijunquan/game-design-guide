@@ -1,0 +1,120 @@
+{
+  "title": "Arena Dodge Internal Economy (Machinations)",
+  "genre": "action",
+  "seed": 42,
+  "turns": 30,
+  "runs": 200,
+  "pools": [
+    {
+      "id": "energy",
+      "initial": 40.0,
+      "min": 0.0,
+      "max": 120.0,
+      "critical_for_action": true
+    },
+    {
+      "id": "gold",
+      "initial": 50.0,
+      "min": 0.0,
+      "max": 400.0,
+      "critical_for_action": false
+    },
+    {
+      "id": "threat",
+      "initial": 20.0,
+      "min": 0.0,
+      "max": 100.0,
+      "critical_for_action": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "graze_income",
+      "to": "energy",
+      "rate": 16.0,
+      "variance": 3.0,
+      "active_every": 1
+    },
+    {
+      "id": "wave_bounty",
+      "to": "gold",
+      "rate": 32.0,
+      "variance": 5.0,
+      "active_every": 1
+    },
+    {
+      "id": "wave_escalation",
+      "to": "threat",
+      "rate": 6.0,
+      "variance": 1.0,
+      "active_every": 1
+    }
+  ],
+  "drains": [
+    {
+      "id": "pulse_cast",
+      "from": "energy",
+      "rate": 18.0,
+      "variance": 3.0,
+      "required": true
+    },
+    {
+      "id": "shop_reroll_and_heal",
+      "from": "gold",
+      "rate": 12.0,
+      "variance": 3.0,
+      "required": false
+    },
+    {
+      "id": "pulse_clears_threat",
+      "from": "threat",
+      "rate": 5.5,
+      "variance": 1.0,
+      "required": false
+    }
+  ],
+  "converters": [
+    {
+      "id": "forge_relic",
+      "from": "gold",
+      "to": "energy",
+      "cost": 15.0,
+      "output": 5.0,
+      "rate_limit": 1
+    }
+  ],
+  "feedback_edges": [
+    {
+      "id": "fb_gold_inflation_tax",
+      "source_pool": "gold",
+      "target_node": "shop_reroll_and_heal",
+      "polarity": "negative",
+      "gain": 0.12,
+      "threshold": 75.0
+    },
+    {
+      "id": "fb_energy_damping",
+      "source_pool": "energy",
+      "target_node": "pulse_cast",
+      "polarity": "negative",
+      "gain": 0.10,
+      "threshold": 55.0
+    },
+    {
+      "id": "fb_low_energy_catchup",
+      "source_pool": "energy",
+      "target_node": "graze_income",
+      "polarity": "negative",
+      "gain": -0.15,
+      "threshold": 35.0
+    },
+    {
+      "id": "fb_threat_counterplay",
+      "source_pool": "threat",
+      "target_node": "pulse_clears_threat",
+      "polarity": "negative",
+      "gain": 0.10,
+      "threshold": 30.0
+    }
+  ]
+}

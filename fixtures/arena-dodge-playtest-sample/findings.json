@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "id": "F-P0-01",
+      "type": "P0",
+      "status": "active",
+      "dimensions": ["D6"],
+      "route_bucket": "design",
+      "confidence": "高",
+      "evidence_status": "confirmed",
+      "title": "绕边缘无脑放风筝成为支配策略（86% 使用率）",
+      "reason": "10 局中档与高手回放中 86% 玩家全程贴边绕圈，核心擦弹反击机制无人使用"
+    },
+    {
+      "id": "F-P0-02",
+      "type": "P0",
+      "status": "active",
+      "dimensions": ["D1"],
+      "route_bucket": "design",
+      "confidence": "高",
+      "evidence_status": "confirmed",
+      "title": "开局三页纯文字弹窗导致首 30 秒无正反馈",
+      "reason": "novice 全部 10 局首次有效反馈耗时中位数 38 秒，超过 15 秒上限"
+    },
+    {
+      "id": "F-P1-01",
+      "type": "P1",
+      "status": "active",
+      "dimensions": ["D11A"],
+      "submetrics": ["A5"],
+      "route_bucket": "ui",
+      "confidence": "高",
+      "evidence_status": "confirmed",
+      "title": "血条与能量条字号过小且遮挡角落弹幕",
+      "reason": "720p 实机 HUD 占屏 24% 且对比度仅 3.1:1"
+    },
+    {
+      "id": "F-L-01",
+      "type": "L",
+      "status": "active",
+      "dimensions": ["D2"],
+      "route_bucket": "tech",
+      "confidence": "高",
+      "evidence_status": "confirmed",
+      "title": "角色移动转向零粘滞响应灵敏",
+      "reason": "输入到首帧反馈 P95 为 1.5 帧，0 吞键"
+    }
+  ]
+}

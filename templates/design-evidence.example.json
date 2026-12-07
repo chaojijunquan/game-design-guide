@@ -1,0 +1,56 @@
+{
+  "title": "Arena Dodge Design Evaluation Evidence",
+  "genre": "action",
+  "calibrated": false,
+  "human_playtesters": 0,
+  "dimensions": {
+    "F1": {
+      "score": 4.5,
+      "evidence": "E3",
+      "note": "开场 8 秒触发首次擦弹清屏反馈，30s/3m/30m 同心循环完整",
+      "reference": "templates/design-brief.example.json"
+    },
+    "F2": {
+      "score": 4.5,
+      "evidence": "E3",
+      "note": "30 秒窗口最多 2 个未组块概念，四步交互教学完整",
+      "reference": "templates/loop-spec.example.json"
+    },
+    "F3": {
+      "score": 4.5,
+      "evidence": "E2",
+      "note": "主副 MDA 3 项聚焦无冲突，优雅度 2.25",
+      "reference": "templates/design-brief.example.json"
+    },
+    "F4": {
+      "score": 4.2,
+      "evidence": "E2",
+      "note": "首波三选一归一化熵 0.99，无支配策略",
+      "reference": "templates/choice-table.example.json"
+    },
+    "F5": {
+      "score": 4.4,
+      "evidence": "E3",
+      "note": "喘息谷占比 23.3%，无连续高压超 120s，四画像胜率梯度健康",
+      "reference": "templates/pacing-timeline.example.json"
+    },
+    "F6": {
+      "score": 4.0,
+      "evidence": "E2",
+      "note": "每 60 秒引入新敌型组合变奏，避免纯血量海绵",
+      "reference": "templates/pacing-timeline.example.json"
+    },
+    "F7": {
+      "score": 4.3,
+      "evidence": "E2",
+      "note": "Keystone 质变升级占比 66.7%，协同图谱连通度高",
+      "reference": "templates/choice-table.example.json"
+    },
+    "F8": {
+      "score": 4.2,
+      "evidence": "E2",
+      "note": "200 轮蒙特卡洛经济模拟 0% 死锁，负反馈阻尼稳态",
+      "reference": "templates/economy-graph.example.json"
+    }
+  }
+}

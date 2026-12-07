@@ -1,0 +1,48 @@
+{
+  "title": "Arena Dodge Core Loop Audit",
+  "genre": "action",
+  "first_feedback_hook_s": 8.0,
+  "atomic_loop": {
+    "observe": "地面红圈前摇 0.7s + 充能环围绕角色脚下可见",
+    "decide": "选择安全绕远或冒险贴脸擦弹快速攒满脉冲",
+    "act": "方向移动与冲刺无敌帧切入弹幕缝隙",
+    "feedback": "擦弹火花、音高阶梯递增与满能量闪光脉冲",
+    "pattern_update": "玩家习得冲锋怪直线锁定规律，学会反拉聚怪一网打尽"
+  },
+  "onboarding_windows": [
+    {
+      "start_s": 0,
+      "end_s": 30,
+      "new_concepts": ["移动走位", "冲刺闪避"],
+      "chunked_from": [],
+      "tutorial_words": 14,
+      "interactive": true
+    },
+    {
+      "start_s": 30,
+      "end_s": 60,
+      "new_concepts": ["擦弹充能", "脉冲清屏"],
+      "chunked_from": ["冲刺闪避"],
+      "tutorial_words": 18,
+      "interactive": true
+    },
+    {
+      "start_s": 60,
+      "end_s": 90,
+      "new_concepts": ["波次三选一遗物"],
+      "chunked_from": ["脉冲清屏"],
+      "tutorial_words": 20,
+      "interactive": true
+    }
+  ],
+  "four_step_onboarding": {
+    "safe_intro": true,
+    "twist": true,
+    "mastery_test": true,
+    "synthesis": true
+  },
+  "elegance": {
+    "core_rules_count": 4,
+    "emergent_interactions_count": 9
+  }
+}
