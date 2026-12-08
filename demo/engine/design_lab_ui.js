@@ -250,7 +250,7 @@ document.querySelectorAll("[data-tab-btn]").forEach((b) => b.addEventListener("c
 document.querySelectorAll("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => setTheme(b.getAttribute("data-theme-btn"))));
 document.addEventListener("keydown", (ev) => { if (["INPUT", "TEXTAREA", "SELECT"].includes(ev.target?.tagName)) return; const i = +ev.key - 1; if (i >= 0 && i < TABS.length) { ev.preventDefault(); setTab(TABS[i]); } });
 renderAll();
-root.__DESIGN_LAB__ = { ready: true, version: "1.0.0", rulesVersion: RULES.version || "1.0", setTab, setTheme, applyPreset, importMergedJson, renderNow: renderAll, getState: () => JSON.parse(JSON.stringify(S)), sim: SIM };
+root.__DESIGN_LAB__ = { ready: true, version: "1.3.0", rulesVersion: RULES.version || "1.0", setTab, setTheme, applyPreset, importMergedJson, renderNow: renderAll, getState: () => JSON.parse(JSON.stringify(S)), sim: SIM };
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })(typeof window !== "undefined" ? window : globalThis);

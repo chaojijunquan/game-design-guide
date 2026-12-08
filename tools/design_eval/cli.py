@@ -53,7 +53,7 @@ def _load_opt(path: Optional[str], *, is_config: bool = False) -> Optional[Any]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="design_eval",
-        description="Game Design Evaluation & Prescription Toolkit v1.0 (Fun-First, zero dependencies).",
+        description="Game Design Evaluation & Prescription Toolkit v1.3 (Fun-First, 10 genres, N1-N6 balance-curve, zero dependencies).",
     )
     parser.add_argument(
         "--self-test",

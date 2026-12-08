@@ -1,13 +1,13 @@
 <div align="center">
 
-# 游戏设计指南（v1.0）
+# 游戏设计指南（v1.3）
 
-**Game Design Guide** · Koster × Hodent × MDA × Schell × Sylvester × Sid Meier × Machinations：把「为什么好玩、哪里不好玩、怎么系统改好玩」变成可计算、可模拟、可闭环的工程体系
+**Game Design Guide** · Koster × Hodent × MDA × Schell × Sylvester × Sid Meier × Machinations × Schreiber：把「为什么好玩、哪里不好玩、怎么系统改好玩」变成可计算、可模拟、可闭环的工程体系
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-7ef29d?style=flat-square)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/Python%203.9%2B-CLI%20%C2%B7%2010%20%E5%AD%90%E5%91%BD%E4%BB%A4%20%E9%9B%B6%E4%BE%9D%E8%B5%96-3776ab?style=flat-square)](tools/design_eval_cli.py)
+[![Python 3.9+](https://img.shields.io/badge/Python%203.9%2B-CLI%20%C2%B7%2011%20%E5%AD%90%E5%91%BD%E4%BB%A4%20%E9%9B%B6%E4%BE%9D%E8%B5%96-3776ab?style=flat-square)](tools/design_eval_cli.py)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-4%20%C2%B7%20brief%2Floop%2Fbalance%2Freview-f3c969?style=flat-square)](skills)
-[![Rules](https://img.shields.io/badge/%E8%A7%84%E5%88%99-v1.0%20%C2%B7%20F1%E2%80%93F8%20%2B%20DR--01..06-8f5cf7?style=flat-square)](data/design-rules.v1.0.json)
+[![Version](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.3%20%C2%B7%2010%E5%93%81%E7%B1%BB%20%2B%20F1%E2%80%93F8%20%2B%20DR--01..07-8f5cf7?style=flat-square)](data/design-rules.v1.0.json)
 [![Design Lab](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E4%BA%A4%E4%BA%92%E5%AE%9E%E9%AA%8C%E5%AE%A4-%E9%9B%B6%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96-5ce1e6?style=flat-square)](demo/design-lab.html)
 
 [**▶ 在线实验室**](https://chaojijunquan.github.io/game-design-guide/) · [离线源码](demo/design-lab.html) · [13 章完整图文指南](游戏设计指南.md) · [Agent Skills 一键安装](#agent-skills-与一键安装) · [CLI 速查](#零依赖-cli-速查)
@@ -22,10 +22,10 @@
 
 ---
 
-一份给独立游戏开发者、系统策划与 AI 编程助手的**游戏好玩度与系统设计工程实战手册**（v1.0 · `design-v1.0-fun-first`）：
+一份给独立游戏开发者、系统策划与 AI 编程助手的**游戏好玩度与系统设计工程实战手册**（v1.3 · 评分口径 `design-v1.0-fun-first`）：
 
-- **从经典理论到可执行代码**：将 Koster 模式学习、Hodent 认知负荷、MDA 八类乐趣、Schell 四元组与锯齿兴趣曲线、Sylvester 优雅度引擎、Sid Meier 有趣决策与 Adams-Dormans Machinations 经济图，全部转化为 `F1–F8` 八维量化标尺、6 条设计红线 `DR-01..DR-06` 与 10 子命令零依赖 Python CLI。
-- **确定性蒙特卡洛替代纸面拍脑袋**：写业务代码之前，先用 `choice-audit` 算出香农归一化熵与支配策略（`DR-02`），用 `economy-sim` 跑 200 局确定性种子经济图揪出死锁、通胀与套利环（`DR-03`），用 `pacing-curve` 画出锯齿兴趣曲线揪出连续高压与空等（`DR-06`）。
+- **从经典理论到可执行代码**：将 Koster 模式学习、Hodent 认知负荷、MDA 八类乐趣、Schell 四元组与锯齿兴趣曲线、Sylvester 优雅度引擎、Sid Meier 有趣决策、Adams-Dormans Machinations 经济图与 Schreiber 离散 HTK/难度曲线模型，全部转化为 `F1–F8` 八维量化标尺、7 条设计红线 `DR-01..DR-07` 与 11 子命令零依赖 Python CLI。
+- **确定性蒙特卡洛与数值曲线替代纸面拍脑袋**：写业务代码之前，先用 `choice-audit` 算出香农归一化熵与支配策略（`DR-02`），用 `economy-sim` 跑 200 局确定性种子经济图揪出死锁、通胀与套利环（`DR-03`），用 `pacing-curve` 画出锯齿兴趣曲线揪出连续高压与空等（`DR-06`），用 `balance-curve`（v1.3 新增）算清分层敌群 HTK/弱点断点、兰彻斯特并发波次压力与打击感四档顿帧预算（`DR-07`）。
 - **与 `game-playtest-guide` 原生闭环**：`prescribe` 直接读取试玩评测产出的 `merged.json` / `metrics.json` / `findings.json` / `video-score.json`，将 `D1/D4–D10` 低分与 `P0` 结构性矛盾按 **10 大主干品类**（兼容 60+ 子类型别名，支持 `not_applicable` 权重自动重归一）映射为带经典理论引证、起步数值带、副作用护栏与最小灰盒实验的设计处方与 `GD01..GDnn.md` 任务卡。
 - **诚实边界一句话**：理论审计与蒙特卡洛模拟只能拦截已知结构性硬伤、**证明不了「好玩」**——未含同轮真人试玩校准时 AI 与工具评定硬封顶 **`4.5`**，`5.0` 满分与乐趣终审永远归于 `game-playtest-guide` 的真实玩家试玩校准。
 
