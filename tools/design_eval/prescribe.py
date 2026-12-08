@@ -1157,6 +1157,7 @@ def build_prescriptions(
     playtest_brief: Optional[Mapping[str, Any]] = None,
     design_brief: Optional[Mapping[str, Any]] = None,
     design_score: Optional[Mapping[str, Any]] = None,
+    balance_curve: Optional[Mapping[str, Any]] = None,
     auto_design_score: bool = False,
     genre: Optional[str] = None,
     quality_bar: float = 4.0,
@@ -1598,6 +1599,60 @@ def build_prescriptions(
             redline="DR-06",
         )
 
+    # 3b. Collect DR-07 combat balance signals from design_score, balance_curve, and balance_telemetry
+    dr07_evidences: List[str] = []
+    dr07_blocking = False
+    if isinstance(effective_design_score, Mapping):
+        for rl in effective_design_score.get("redlines") or []:
+            if isinstance(rl, Mapping) and str(rl.get("code") or "") == "DR-07":
+                det = str(rl.get("detail") or "DR-07 战斗数值颗粒度断层")
+                if det not in dr07_evidences:
+                    dr07_evidences.append(det)
+                if rl.get("blocking"):
+                    dr07_blocking = True
+    if isinstance(balance_curve, Mapping):
+        for rl in balance_curve.get("redlines") or []:
+            if isinstance(rl, Mapping) and str(rl.get("code") or "") == "DR-07":
+                det = str(rl.get("detail") or "DR-07 战斗数值颗粒度断层")
+                if det not in dr07_evidences:
+                    dr07_evidences.append(det)
+                if rl.get("blocking"):
+                    dr07_blocking = True
+    bal_tel_raw = metrics_summary.get("balance_telemetry")
+    if not isinstance(bal_tel_raw, Mapping) and isinstance(playtest_metrics, Mapping):
+        bal_tel_raw = playtest_metrics.get("balance_telemetry")
+    bal_tel = bal_tel_raw if isinstance(bal_tel_raw, Mapping) else {}
+    if bal_tel:
+        f_htk = as_float(bal_tel.get("fodder_htk_p50"))
+        w_htk = as_float(bal_tel.get("weakpoint_htk_p50"))
+        sp_r = as_float(bal_tel.get("sponge_encounter_ratio"))
+        tr_r = as_float(bal_tel.get("trivial_oneshot_ratio"))
+        wv_s = as_float(bal_tel.get("wave_hazard_spike_max"))
+        im_r = as_float(bal_tel.get("instant_melt_death_ratio"))
+        hs_p = as_float(bal_tel.get("hitstop_ms_per_s_p95"))
+        if f_htk is not None and f_htk > 6.0:
+            dr07_evidences.append(f"小怪 P50 HTK={f_htk:g}（海绵刮痧，目标 2-6 下甜点 3-4 下）")
+            if f_htk > 15.0:
+                dr07_blocking = True
+        if f_htk is not None and w_htk is not None and f_htk >= 2.0 and w_htk >= f_htk:
+            dr07_evidences.append(f"假弱点：weakpoint_htk_p50={w_htk:g} >= fodder_htk_p50={f_htk:g}")
+        if sp_r is not None and sp_r > 0.30:
+            dr07_evidences.append(f"刮痧遭遇占比 {sp_r * 100:.1f}%")
+            if sp_r > 0.60:
+                dr07_blocking = True
+        if tr_r is not None and tr_r > 0.80:
+            dr07_evidences.append(f"非割草小怪 1 击死占比 {tr_r * 100:.1f}% > 80%")
+        if wv_s is not None and wv_s > 0.45:
+            dr07_evidences.append(f"波次单跳峰值 +{wv_s * 100:.1f}%（上限 +45%）")
+            if wv_s > 0.70:
+                dr07_blocking = True
+        if im_r is not None and im_r > 0.0:
+            dr07_evidences.append(f"无预警瞬融死亡占比 {im_r * 100:.1f}%")
+            if im_r > 0.10:
+                dr07_blocking = True
+        if hs_p is not None and hs_p > 300.0:
+            dr07_evidences.append(f"顿帧负载 P95={hs_p:g}ms/s > 300ms/s")
+
     # 4. Enrich from active P0 / P1 findings
     for f in active_findings:
         ftype = str(f.get("type") or "").upper()
@@ -1665,6 +1720,87 @@ def build_prescriptions(
                     "repo": "game-design-guide",
                     "target_skill": target_skill,
                     "handoff_note": f"先按 `{target_skill}` 做最小灰盒验证实验，通过后再合入正式分支并回到 game-playtest-guide 复测。",
+                },
+            }
+        )
+
+    # Append dedicated DR-07 quantitative combat balance & hit-feel prescription when triggered
+    if dr07_evidences:
+        prescriptions.append(
+            {
+                "id": "",
+                "priority": "P0" if dr07_blocking else "P1",
+                "iteration_wave": WAVE_2,
+                "title": "[DR-07] 重构战斗数值颗粒度、兰彻斯特锯齿波次与四档打击感耦合",
+                "source_dims": ["F4", "F5", "F6"],
+                "design_dims": ["F4", "F5", "F6"],
+                "redlines": ["DR-07"],
+                "evidence_status": "confirmed",
+                "strategic_direction": (
+                    "用离散击杀刀数 HTK_body = ceil(EHP / dmg) 与兰彻斯特并发公式 count^alpha 取代线性堆血，"
+                    "修复海绵刮痧/假弱点/无预警瞬融/陡墙断崖，并按 attacks_per_s * hitstop_ms <= 300ms/s 联动 game-hit-feel-add 落地四档 FeedbackDirector。"
+                ),
+                "implementation_steps": [
+                    {
+                        "step": 1,
+                        "layer": "灰盒机制开关 / 原型层",
+                        "detail": "在测试场建立「小怪/精英/Boss」分层标靶与波次沙盘，锁定比率护甲 `dmg * K / (K + armor)` 或减法护甲 `max(min_dmg, atk - def)` 双层 EHP 计算器，实测离散 HTK 断点。",
+                    },
+                    {
+                        "step": 2,
+                        "layer": "核心状态机 / 规则 / 数据结构细节",
+                        "detail": "将精英/Boss 强击绑定 `telegraph_s >= 0.5s` 前摇与多阶段破防窗口，按 `game-hit-feel-add` 接入四档 `FeedbackDirector`（小=常规命中 / 中=破盾 / 重=弱点破防 / 终结=致死转阶段）。",
+                    },
+                    {
+                        "step": 3,
+                        "layer": "数值公式 / 曲线 / 权重调校细节",
+                        "detail": (
+                            "按公式校准：小怪 `HTK_body ∈ [2, 6]`（甜点 3-4 下）、弱点 `HTK_weak ∈ [1, 2]` 且 `< HTK_body`、"
+                            "升级有效降刀断点率 `>= 50%`、玩家容错小怪 `5-9` 下/精英 `2-4` 下（无 `<1.0s` 瞬融）；"
+                            "波次按 `count^alpha`（近战 1.15 / 远程 1.35）控单波跳变 `<= +45%` 且精英峰后设 `>= 12%` 赋能回落波；"
+                            "严格约束 `attacks_per_s * hitstop_ms <= 300ms/s`。"
+                        ),
+                    },
+                    {
+                        "step": 4,
+                        "layer": "玩家视觉 / 音效示能与反馈钩子",
+                        "detail": "用 `balance-curve --svg` 复核双面板曲线并把四档反馈预算交 `game-hit-feel-add` 落地，确保弱点降刀与破防窗口有高辨识度视听差异，回传试玩复核 `balance_telemetry`。",
+                    },
+                ],
+                "root_cause": "；".join(dr07_evidences),
+                "theory_lenses": _lens_objs(
+                    [
+                        ("Csikszentmihalyi", "以兰彻斯特并发压力指数与锯齿赋能回落保持技能-挑战走廊稳定"),
+                        ("Sid Meier", "确保弱点瞄准与升级节点能真正跨过离散 HTK 断点，产生可感知的风险回报"),
+                        ("Schell", "通过小怪快杀 (<2s) 与精英慢拆 (5-10s) 及四档打击感预算拉开战斗节奏对比"),
+                    ],
+                    r,
+                ),
+                "mechanism_changes": [
+                    "将小怪 EHP 校准到 HTK_body = ceil(EHP / dmg) ∈ [3, 4]（区间 2-6），消除 HTK > 15 海绵或非割草 >80% 一击死",
+                    "将弱点倍率提升至必跨 HTK 断点（小怪弱点 1-2 下）并重构升级数值使 >=50% 升级节点真实减刀",
+                    "按 Lanchester count^alpha（近战 1.15 / 远程 1.35）削平 >+45% 单波陡墙，精英峰后插入 >=12% 赋能回落波",
+                    "将高攻速轻击顿帧压进 attacks_per_s * hitstop_ms <= 300ms/s，并联动 game-hit-feel-add 区分小/中/重/终结四档反馈",
+                ],
+                "numeric_starting_band": (
+                    "小怪 HTK 3-4 下（弱点 1-2 下）；精英 HTK 8-18 下；玩家容错小怪 5-9 下/精英 2-4 下（前摇 >=0.5s，TTD >=1.0s）；"
+                    "单波跳变 <= +45% 且峰后回落 >= 12%；顿帧预算 attacks_per_s * hitstop_ms <= 300ms/s"
+                ),
+                "side_effect_guardrails": [
+                    "下调小怪血量避免海绵时须防止非割草模式下 1 击死占比超过 80%",
+                    "压低轻击顿帧以满足 300ms/s 预算时，须保留重击（弱点/破防）与终结档的清晰顿帧与低频冲击音（交 game-hit-feel-add）",
+                ],
+                "minimal_greybox_experiment": {
+                    "duration_min": 45,
+                    "setup": "在灰盒战斗场景配置 5 波兰彻斯特锯齿刷怪与分层标靶（小怪/精英/Boss）",
+                    "action": "运行 balance-curve 校验并实打 3 轮采集 balance_telemetry 与 60fps 打击感录屏",
+                    "metric": "fodder_htk_p50、weakpoint_htk_p50、wave_hazard_spike_max、instant_melt_death_ratio、hitstop_ms_per_s_p95",
+                    "pass_threshold": "DR-07 清零：小怪 HTK 3-4、弱点 < 躯干、单波跳变 <=45%、无 <1s 瞬融、顿帧 <=300ms/s",
+                },
+                "five_repo_route": {
+                    "repo": "game-design-guide",
+                    "target_skill": "game-design-balance -> game-hit-feel-add",
+                    "handoff_note": "先在 game-design-balance 校准 N1-N6 数值曲线并通过 balance-curve 复核，再将四档反馈预算交 game-hit-feel-add 落地 FeedbackDirector。",
                 },
             }
         )

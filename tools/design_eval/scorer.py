@@ -1,4 +1,4 @@
-"""`score` subcommand: F1-F8 weighted design scoring, E0-E3 evidence caps, AI 4.5 cap, DR-01..DR-06 aggregation & honest untested renormalization."""
+"""`score` subcommand: F1-F8 weighted design scoring, E0-E3 evidence caps, AI 4.5 cap, DR-01..DR-07 aggregation & honest untested renormalization."""
 
 from __future__ import annotations
 
@@ -207,6 +207,119 @@ def synthesize_evidence_from_playtest(
             )
         )
 
+    # v1.3: Balance telemetry extraction & automatic DR-07 redline detection
+    bal_tel_raw = _get_metric("balance_telemetry")
+    bal_tel = bal_tel_raw if isinstance(bal_tel_raw, Mapping) else {}
+    bt_cfg = genre_spec.get("balance_targets") if isinstance(genre_spec.get("balance_targets"), Mapping) else {}
+    combat_ok = bool(bt_cfg.get("combat_applicable", True))
+
+    def _bt_val(key: str) -> Optional[float]:
+        v = as_float(bal_tel.get(key))
+        if v is None:
+            v = as_float(_get_metric(key))
+        return v
+
+    fodder_htk_p50 = _bt_val("fodder_htk_p50")
+    weakpoint_htk_p50 = _bt_val("weakpoint_htk_p50")
+    sponge_ratio = _bt_val("sponge_encounter_ratio")
+    trivial_ratio = _bt_val("trivial_oneshot_ratio")
+    wave_spike_max = _bt_val("wave_hazard_spike_max")
+    instant_melt_ratio = _bt_val("instant_melt_death_ratio")
+    hitstop_p95 = _bt_val("hitstop_ms_per_s_p95")
+    horde_mode_tel = bool(bal_tel.get("horde_mode", _get_metric("horde_mode") or False))
+    dr07_hit_count = 0
+    dr07_blocking_hit = False
+
+    if combat_ok:
+        if fodder_htk_p50 is not None and fodder_htk_p50 > 15.0:
+            dr07_hit_count += 1
+            dr07_blocking_hit = True
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：小怪 P50 HTK={fodder_htk_p50:g}（> 15 极端海绵刮痧）。",
+                    r,
+                    blocking_override=True,
+                )
+            )
+        elif fodder_htk_p50 is not None and fodder_htk_p50 > 6.0:
+            dr07_hit_count += 1
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：小怪 P50 HTK={fodder_htk_p50:g}（> 6 刮痧偏高）。",
+                    r,
+                )
+            )
+        if (
+            fodder_htk_p50 is not None
+            and weakpoint_htk_p50 is not None
+            and fodder_htk_p50 >= 2.0
+            and weakpoint_htk_p50 >= fodder_htk_p50
+        ):
+            dr07_hit_count += 1
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：假弱点（weakpoint_htk_p50={weakpoint_htk_p50:g} >= fodder_htk_p50={fodder_htk_p50:g}）。",
+                    r,
+                )
+            )
+        if sponge_ratio is not None and sponge_ratio > 0.30:
+            dr07_hit_count += 1
+            blk = sponge_ratio > 0.60
+            dr07_blocking_hit = dr07_blocking_hit or blk
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：刮痧遭遇占比 sponge_encounter_ratio={sponge_ratio * 100:.1f}%。",
+                    r,
+                    blocking_override=blk,
+                )
+            )
+        if not horde_mode_tel and trivial_ratio is not None and trivial_ratio > 0.80:
+            dr07_hit_count += 1
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：非割草一碰即碎占比 trivial_oneshot_ratio={trivial_ratio * 100:.1f}% > 80%。",
+                    r,
+                )
+            )
+        if wave_spike_max is not None and wave_spike_max > 0.45:
+            dr07_hit_count += 1
+            blk = wave_spike_max > 0.70
+            dr07_blocking_hit = dr07_blocking_hit or blk
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：波次压力单跳峰值 wave_hazard_spike_max=+{wave_spike_max * 100:.1f}%。",
+                    r,
+                    blocking_override=blk,
+                )
+            )
+        if instant_melt_ratio is not None and instant_melt_ratio > 0.0:
+            dr07_hit_count += 1
+            blk = instant_melt_ratio > 0.10
+            dr07_blocking_hit = dr07_blocking_hit or blk
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：无预警瞬融死亡占比 instant_melt_death_ratio={instant_melt_ratio * 100:.1f}%。",
+                    r,
+                    blocking_override=blk,
+                )
+            )
+        if hitstop_p95 is not None and hitstop_p95 > 300.0:
+            dr07_hit_count += 1
+            redlines_detected.append(
+                make_redline(
+                    "DR-07",
+                    f"由试玩 balance_telemetry 自动挂接：顿帧负载 hitstop_ms_per_s_p95={hitstop_p95:g}ms/s > 300ms/s。",
+                    r,
+                )
+            )
+
     dims_out: Dict[str, Dict[str, Any]] = {}
 
     def _emit(
@@ -325,7 +438,18 @@ def synthesize_evidence_from_playtest(
             f4_sc = min(f4_sc, 2.8)
         elif eff_dom > 0.65:
             f4_sc = min(f4_sc, 3.5)
-    _emit("F4", f4_sc, [d6_lv], f4_refs, f4_notes, has_metrics=(eff_dom is not None))
+    has_bal_f4 = combat_ok and (
+        weakpoint_htk_p50 is not None or trivial_ratio is not None or (dr07_hit_count > 0)
+    )
+    if has_bal_f4:
+        f4_refs.append("metrics:balance_telemetry")
+        if dr07_blocking_hit:
+            f4_sc = min(f4_sc, 2.6) if f4_sc is not None else 2.6
+            f4_notes.append("balance_telemetry 命中阻断级 DR-07")
+        elif dr07_hit_count > 0:
+            f4_sc = min(f4_sc, 3.4) if f4_sc is not None else 3.4
+            f4_notes.append("balance_telemetry 命中警告级 DR-07")
+    _emit("F4", f4_sc, [d6_lv], f4_refs, f4_notes, has_metrics=(eff_dom is not None or has_bal_f4))
 
     # F5: D5 + D9 + persona_win_rates
     f5_vals = [x for x in (d5, d9) if x is not None]
@@ -368,7 +492,26 @@ def synthesize_evidence_from_playtest(
         elif saturated:
             f5_sc = min(f5_sc, 3.5)
             f5_notes.append("上端胜率封顶饱和")
-    _emit("F5", f5_sc, [d5_lv, d9_lv], f5_refs, f5_notes, has_metrics=has_persona)
+    has_bal_f5 = combat_ok and (
+        wave_spike_max is not None or instant_melt_ratio is not None or hitstop_p95 is not None
+    )
+    if has_bal_f5:
+        f5_refs.append("metrics:balance_telemetry")
+        if (wave_spike_max is not None and wave_spike_max > 0.70) or (
+            instant_melt_ratio is not None and instant_melt_ratio > 0.10
+        ):
+            f5_sc = min(f5_sc, 2.5) if f5_sc is not None else 2.5
+            f5_notes.append("波次断崖或瞬融死亡触发 DR-07")
+        elif (
+            (wave_spike_max is not None and wave_spike_max > 0.45)
+            or (instant_melt_ratio is not None and instant_melt_ratio > 0.0)
+            or (hitstop_p95 is not None and hitstop_p95 > 300.0)
+        ):
+            f5_sc = min(f5_sc, 3.3) if f5_sc is not None else 3.3
+            f5_notes.append("难度波次或顿帧预算告警")
+        elif f5_sc is None:
+            f5_sc = 4.0
+    _emit("F5", f5_sc, [d5_lv, d9_lv], f5_refs, f5_notes, has_metrics=(has_persona or has_bal_f5))
 
     # F6: D7 + encountered_enemy_types
     f6_refs: List[str] = []
@@ -385,7 +528,22 @@ def synthesize_evidence_from_playtest(
             f6_sc = metric_f6
         elif enemy_types <= 1:
             f6_sc = min(f6_sc, 3.0)
-    _emit("F6", f6_sc, [d7_lv], f6_refs, f6_notes, has_metrics=(enemy_types is not None))
+    has_bal_f6 = combat_ok and (fodder_htk_p50 is not None or sponge_ratio is not None)
+    if has_bal_f6:
+        f6_refs.append("metrics:balance_telemetry")
+        if (fodder_htk_p50 is not None and fodder_htk_p50 > 15.0) or (
+            sponge_ratio is not None and sponge_ratio > 0.60
+        ):
+            f6_sc = min(f6_sc, 2.4) if f6_sc is not None else 2.4
+            f6_notes.append("极端数值海绵触发 DR-07")
+        elif (fodder_htk_p50 is not None and fodder_htk_p50 > 6.0) or (
+            sponge_ratio is not None and sponge_ratio > 0.30
+        ):
+            f6_sc = min(f6_sc, 3.3) if f6_sc is not None else 3.3
+            f6_notes.append("小怪 HTK 偏高出现刮痧感")
+        elif f6_sc is None:
+            f6_sc = 4.0
+    _emit("F6", f6_sc, [d7_lv], f6_refs, f6_notes, has_metrics=(enemy_types is not None or has_bal_f6))
 
     # F7: D8 + build_normalized_entropy
     na_out: List[str] = []
@@ -612,12 +770,26 @@ def score_design(
         collected_redlines.extend(x for x in evidence["redlines_detected"] if isinstance(x, Mapping))
     if isinstance(evidence.get("redlines"), list):
         collected_redlines.extend(x for x in evidence["redlines"] if isinstance(x, Mapping))
+    balance_rep: Optional[Mapping[str, Any]] = None
     for rep in audit_reports or []:
-        if isinstance(rep, Mapping) and isinstance(rep.get("redlines"), list):
-            collected_redlines.extend(x for x in rep["redlines"] if isinstance(x, Mapping))
+        if isinstance(rep, Mapping):
+            if rep.get("subcommand") == "balance-curve":
+                balance_rep = rep
+            if isinstance(rep.get("redlines"), list):
+                collected_redlines.extend(x for x in rep["redlines"] if isinstance(x, Mapping))
 
     redlines = _dedup_redlines(collected_redlines)
     blocking = [x for x in redlines if x.get("blocking")]
+
+    # Fuse balance-curve DR-07 annotations into F4/F5/F6 notes when attached
+    if balance_rep is not None:
+        bal_dr07 = [x for x in (balance_rep.get("redlines") or []) if isinstance(x, Mapping) and x.get("code") == "DR-07"]
+        if bal_dr07:
+            summary_note = f"关联 balance-curve 检出 {len(bal_dr07)} 条 DR-07 数值断层"
+            for fd in ("F4", "F5", "F6"):
+                if fd in dim_results and not dim_results[fd].get("not_applicable"):
+                    old_n = dim_results[fd].get("note") or ""
+                    dim_results[fd]["note"] = (f"{old_n}；{summary_note}" if old_n else summary_note)
 
     applicable_weight = 100 - na_weight
     complete = len(untested_dims) == 0 and applicable_weight > 0 and tested_weight == applicable_weight

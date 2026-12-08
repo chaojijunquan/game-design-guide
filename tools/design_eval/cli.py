@@ -1,4 +1,4 @@
-"""Unified argparse CLI for `design_eval` (10 subcommands + `--self-test`, zero dependencies)."""
+"""Unified argparse CLI for `design_eval` (11 subcommands + `--self-test`, zero dependencies)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 from typing import Any, List, Optional, Sequence
 
+from .balance_curve import analyze_balance_curve, render_balance_curve_svg
 from .brief import audit_brief, export_playtest_brief
 from .choice_audit import audit_choices
 from .economy_sim import simulate_economy
@@ -102,6 +103,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pc.add_argument("--svg", default=None, help="Optional output path for standalone SVG interest curve chart.")
     p_pc.add_argument("--out", default=None, help="Output JSON path.")
 
+    # 5b. balance-curve
+    p_bc = sub.add_parser("balance-curve", help="Audit N1-N6 combat HTK/TTD/Lanchester sawtooth curve, DR-07 & FeedbackDirector mapping.")
+    p_bc.add_argument("input", help="Balance curve spec JSON/YAML file.")
+    p_bc.add_argument("--config", default=None, help="Optional config YAML/JSON.")
+    p_bc.add_argument("--svg", default=None, help="Optional output path for dual-panel standalone SVG chart.")
+    p_bc.add_argument("--out", default=None, help="Output JSON path.")
+
     # 6. score
     p_sc = sub.add_parser("score", help="Compute F1-F8 weighted design score with E0-E3 & AI 4.5 caps.")
     p_sc.add_argument("input", nargs="?", default=None, help="Design evidence JSON/YAML file (optional when using --from-playtest-*).")
@@ -114,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--choice", default=None, help="Optional choice-audit JSON.")
     p_sc.add_argument("--economy", default=None, help="Optional economy-sim JSON.")
     p_sc.add_argument("--pacing", default=None, help="Optional pacing-curve JSON.")
+    p_sc.add_argument("--balance", default=None, help="Optional balance-curve JSON.")
     p_sc.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     genre_help = (
         "Target genre ("
@@ -132,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pr.add_argument("--playtest-brief", default=None, help="game-playtest-guide brief.json for intent anchoring.")
     p_pr.add_argument("--design-brief", default=None, help="game-design-guide design-brief.json for intent anchoring.")
     p_pr.add_argument("--design-score", default=None, help="design_eval score JSON.")
+    p_pr.add_argument("--balance", default=None, help="Optional balance-curve JSON.")
     p_pr.add_argument(
         "--auto-design-score",
         action="store_true",
@@ -157,6 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rp.add_argument("--choice", default=None, help="Optional choice-audit JSON.")
     p_rp.add_argument("--economy", default=None, help="Optional economy-sim JSON.")
     p_rp.add_argument("--pacing", default=None, help="Optional pacing-curve JSON.")
+    p_rp.add_argument("--balance", default=None, help="Optional balance-curve JSON.")
     p_rp.add_argument("--prescriptions", default=None, help="Optional design-prescriptions.json.")
     p_rp.add_argument("--previous-score", default=None, help="Optional previous-round design_eval score JSON for evolution diff.")
     p_rp.add_argument("--previous-prescriptions", default=None, help="Optional previous-round design-prescriptions.json for syndrome closure diff.")
@@ -238,6 +249,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         _write_json(res, args.out)
         return 0
 
+    if args.command == "balance-curve":
+        doc = load_json_or_yaml(args.input)
+        cfg = _load_opt(args.config, is_config=True)
+        res = analyze_balance_curve(doc, config=cfg, rules=rules)
+        if args.svg:
+            svg_txt = render_balance_curve_svg(doc, res)
+            _write_text(svg_txt, args.svg)
+            res["svg_path"] = str(args.svg)
+        _write_json(res, args.out)
+        return 0
+
     if args.command == "score":
         has_playtest_in = bool(args.from_playtest_scores or args.from_playtest_metrics)
         if not args.input and not has_playtest_in:
@@ -277,7 +299,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         cfg = _load_opt(args.config, is_config=True)
         audits: List[Any] = []
-        for opt_p in (args.brief, args.loop, args.choice, args.economy, args.pacing):
+        for opt_p in (args.brief, args.loop, args.choice, args.economy, args.pacing, args.balance):
             loaded = _load_opt(opt_p)
             if loaded is not None:
                 audits.append(loaded)
@@ -300,6 +322,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             playtest_brief=_load_opt(args.playtest_brief),
             design_brief=_load_opt(args.design_brief),
             design_score=_load_opt(args.design_score),
+            balance_curve=_load_opt(args.balance),
             auto_design_score=bool(args.auto_design_score),
             genre=normalize_genre(args.genre) if args.genre else None,
             quality_bar=args.quality_bar,
@@ -339,6 +362,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             choice_audit=_load_opt(args.choice),
             economy_sim=_load_opt(args.economy),
             pacing_curve=_load_opt(args.pacing),
+            balance_curve=_load_opt(args.balance),
             prescriptions=_load_opt(args.prescriptions),
             previous_score=_load_opt(args.previous_score),
             previous_prescriptions=_load_opt(args.previous_prescriptions),

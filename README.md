@@ -48,7 +48,7 @@
 | `1` | ① 模式学习与组块走廊 `koster` | 调节新概念投放速率与变奏间隔，实时对比「噪声焦虑 / 四步心流 / 过早看穿」波形与 `DR-04 / DR-05` |
 | `2` | ② MDA 靶心与同心循环 `mda` | 勾选 MDA 八类乐趣与机制规则，实时检出 `DR-01` 自相矛盾并核对 `30s/3m/30m` 循环与优雅度 |
 | `3` | ③ 有趣决策与构筑协同 `choices` | 调节选项选取率、风险回报三角与 Keystone 比例，实时计算香农归一化熵 $H_{\text{norm}}$ 与 `DR-02` 告警 |
-| `4` | ④ 心流通道与锯齿曲线 `pacing` | 调节开场钩子、加压峰与喘息谷比例，实时渲染 Schell 锯齿曲线、四画像胜率梯度与 `DR-06` |
+| `4` | ④ 心流通道与锯齿曲线 `pacing` | 调节开场钩子、加压峰与喘息谷比例，实时渲染 Schell 锯齿曲线、四画像胜率梯度（`DR-06`）与 **v1.3 N1–N6 战斗数值颗粒度/兰彻斯特锯齿波次仿真（`DR-07`）** |
 | `5` | ⑤ Machinations 经济模拟 `economy` | 一键对比「无阻尼滚雪球崩盘 (`DR-03`)」vs「负反馈稳态平衡」，确定性跑 200 局画分位带 |
 | `6` | ⑥ 试玩评测 → 设计处方工作台 `bridge` | 内置动作竞技场低分样板，并支持导入本地 `game-playtest-guide` 的 `merged.json` 一键生成 `F1–F8` 处方与五仓分流 |
 
@@ -115,7 +115,7 @@
 
 ---
 
-## F1–F8 八维好玩度标尺与 DR-01..DR-06 设计红线
+## F1–F8 八维好玩度标尺与 DR-01..DR-07 设计红线
 
 <table>
   <tr>
@@ -186,7 +186,7 @@
 | **合计** | 8 维加权总分（未校准 AI 硬封顶 `4.5`，真人校准解锁 `5.0`） | **100** | `D1, D4–D10 + P0` | 9 大理论透镜 | 证据封顶：`E3≤5.0 / E2≤4.5 / E1≤3.5 / E0=未测` |
 <!-- END:f1-f8-weights -->
 
-### DR-01..DR-06 六条设计红线（单源自动生成）
+### DR-01..DR-07 七条设计红线（单源自动生成）
 
 <!-- BEGIN:design-redlines -->
 | 编号 | 红线名称 | 严重级 | 阻断 | 关联维度 | 量化阈值与说明 |
@@ -197,6 +197,7 @@
 | **DR-04** | 认知过载文字墙 | `P1` | 警告 | `F2` | 30 秒窗口未组块新概念 > 3 个，或单步教学说明 > 45 字（30 秒窗口内灌输超过 3 个未组块新概念，或用文字墙替代做中学交互教学。） |
 | **DR-05** | 过早 Grokking 数值海绵 | `P1` | 警告 | `F6、F7` | Keystone 占比 < 30%、纯数值填充 > 70% 或优雅度 < 1.5（升级与变奏被 +X% 数值填充主导，缺乏改变决策空间的质变机制与模式变奏。） |
 | **DR-06** | 高压无喘息或垃圾等待 | `P1` | 警告 | `F5` | 首钩子 > 15.0s、喘息谷不在 15%–25%、连续高压 > 120.0s 或空等 ≥ 15%（开场首反馈过慢、连续高压超过 120 秒无喘息谷，或空等占比达到 15% 以上。） |
+| **DR-07** | 战斗数值颗粒度与难度曲线断层 | `P1` | 警告 | `F4、F5、F6` | 小怪 HTK 不在 2–6（>15 阻断）、非割草 1 击死 > 80%、假弱点/升级有效断点 < 50%、无预警瞬融 < 1.0s、单波跳变 > +45%（>+70% 阻断）或顿帧 > 300.0ms/s（小怪刮痧海绵/一碰即碎、假弱点或无效升级断点、无预警瞬融、兰彻斯特并发断崖陡墙或顿帧预算超限，破坏风险回报与战斗心流。） |
 <!-- END:design-redlines -->
 
 ### 10 大主干品类基线总表（单源自动生成，与 `game-playtest-guide` 100% 同名对齐）
@@ -228,7 +229,7 @@
 | :---: | --- | --- | --- | --- |
 | **1** | **`game-design-brief`** | 立项定魂：MDA 八类乐趣 `≤3` 靶心、原子动词、`30s/3m/30m` 同心循环、Sylvester 优雅度与 Hodent 30s 认知上限 | 新立项、大改核心体验、排查 `DR-01 / DR-04` | [`skills/game-design-brief/`](skills/game-design-brief/) |
 | **2** | **`game-design-loop`** | 循环、模式学习与有趣决策：Koster 组块与变奏、Sid Meier 香农熵反支配策略（`DR-02`）、三角性与 Keystone 协同图谱 | 玩家喊“无聊/假选择/全是+5%”、排查 `DR-02 / DR-05` | [`skills/game-design-loop/`](skills/game-design-loop/) |
-| **3** | **`game-design-balance`** | 心流通道与内部经济：Schell 锯齿曲线、四画像胜率梯度、Machinations 蒙特卡洛（`DR-03`）、横向元循环与三引擎参考代码 | 调波次节奏、防经济死锁/滚雪球、排查 `DR-03 / DR-06` | [`skills/game-design-balance/`](skills/game-design-balance/) |
+| **3** | **`game-design-balance`** | 心流通道、N1–N6 战斗数值曲线与内部经济：Schell 锯齿曲线、分层 HTK/弱点断点/兰彻斯特锯齿波次（`DR-07`）、Machinations 蒙特卡洛（`DR-03`）、横向元循环与三引擎参考代码 | 调战斗数值与波次曲线、防海绵/瞬融/陡墙与经济崩盘、排查 `DR-03 / DR-06 / DR-07` | [`skills/game-design-balance/`](skills/game-design-balance/) |
 | **4** | **`game-design-review`** | `F1–F8` 八维好玩度总评与**试玩评测→设计处方桥接**：直接消费 `game-playtest-guide` 产物跑 `prescribe`、出 `GDxx.md` 卡与八节报告 | 接试玩低分或 `P0` 发现出改造方案、阶段设计总审 | [`skills/game-design-review/`](skills/game-design-review/) |
 
 ### 双轨一键安装（无需 `git clone`）
@@ -263,7 +264,7 @@ curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/mai
 
 ## 零依赖 CLI 速查
 
-`tools/design_eval_cli.py` 是单文件自包含 CLI（Python 3.9+，**只用标准库**，内嵌 `data/design-rules.v1.0.json`）。全部 10 个子命令与 `--self-test` 均支持在仓库根目录或任一技能目录运行：
+`tools/design_eval_cli.py` 是单文件自包含 CLI（Python 3.9+，**只用标准库**，内嵌 `data/design-rules.v1.0.json`）。全部 11 个子命令与 `--self-test` 均支持在仓库根目录或任一技能目录运行：
 
 | 子命令 | 作用 |
 | --- | --- |
@@ -272,24 +273,26 @@ curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/mai
 | `choice-audit` | 计算香农归一化熵 $H_{\text{norm}}$、支配策略 `>65%` 告警 / `>80%` `DR-02`、三角性、Keystone 占比（`DR-05`）与协同连通度 |
 | `economy-sim` | 确定性种子 Machinations 蒙特卡洛模拟器（`--turns/--runs/--seed`），检出死锁率、通胀比、通缩与套利环（`DR-03`） |
 | `pacing-curve` | 审计首反馈钩子、喘息谷 `15–25%`（含 `45–90s` 短局 `<8%` 告警）、连续高压 `>120s` 与空等 `≥15%`（`DR-06`）、四画像梯度与上端饱和检测，支持 `--svg` 导出曲线图 |
-| `score` | 计算 `F1–F8` 八维加权分、`E0–E3` 与 AI `4.5` 硬封顶、未测诚实重归一及 `DR-01..DR-06` 汇总；支持 `--from-playtest-*` 从评测产物一键自动合成证据（可与显式输入合并覆盖） |
-| `prescribe` | 跨仓桥接：直接消费 `game-playtest-guide` 产物输出 `SYN-01..SYN-05` 消歧诊断、`design-prescriptions.json` + `design-advice.md`；支持 `--auto-design-score` 自动合成参考设计分 |
+| `balance-curve` | **v1.3 N1–N6 战斗数值与难度曲线引擎**：校验比率/减法护甲、护盾+本体双层 EHP、离散 `HTK_body` 与 `expected_TTK`、弱点与升级有效断点率（`<50%` 告警）、玩家容错 TTD（无预警秒杀/`<1s` 瞬融阻断）、兰彻斯特并发 `count^α` 锯齿波次（单波跳变 `>+45%`/`>+70%`、峰后赋能回落 `≥12%`）及 `attacks_per_s * hitstop_ms ≤ 300ms/s` 四档打击感预算（`DR-07`），支持 `--svg` 输出双面板矢量图（`narrative` 默认豁免） |
+| `score` | 计算 `F1–F8` 八维加权分、`E0–E3` 与 AI `4.5` 硬封顶、未测诚实重归一及 `DR-01..DR-07` 汇总；支持 `--balance` 接入数值曲线与 `--from-playtest-*` 自动读取 `balance_telemetry` 挂接 `DR-07` |
+| `prescribe` | 跨仓桥接：直接消费 `game-playtest-guide` 产物或 `--balance` 输出 `SYN-01..SYN-05` 消歧诊断、带定量数值公式与 `game-hit-feel-add` 四档联动的 `DR-07` 处方、`design-prescriptions.json` + `design-advice.md` |
 | `tasks` | 由 `design-prescriptions.json` 写出 `tasks/GD01.md..GDnn.md` 施工设计卡（含 `confirmed/assumed/unknown` 三态与最小灰盒实验） |
-| `report` | 汇总全部子审计与处方，生成固定八节 Markdown 游戏设计评审报告；传入 `--previous-score` / `--previous-prescriptions` 时自动输出跨轮演进对比、红线/症候群闭环清单与 `≥ 0.5` 单维退步告警 |
+| `report` | 汇总全部子审计（含 `--balance`）与处方，生成固定八节 Markdown 游戏设计评审报告；传入 `--previous-score` / `--previous-prescriptions` 时自动输出跨轮演进对比、红线/症候群闭环清单与 `≥ 0.5` 单维退步告警 |
 | `route` | 按维度、发现类型或症状关键词输出五仓正交分流路由与目标技能 |
 
 核心示例：
 
 ```bash
-# 自检（内置金样例对拍，含 6 红线、AI 4.5 封顶与真人 5.0 解锁断言）
+# 自检（内置金样例对拍，含 7 红线 DR-01..DR-07、AI 4.5 封顶与真人 5.0 解锁断言）
 python -B tools/design_eval_cli.py --self-test
 
-# 立项定魂 + 循环/决策 + 经济/节奏前置验真
+# 立项定魂 + 循环/决策 + 经济/节奏/战斗数值前置验真
 python -B tools/design_eval_cli.py brief templates/design-brief.example.json --require-pass
 python -B tools/design_eval_cli.py loop-audit templates/loop-spec.example.json --config configs/genre-action.yaml
 python -B tools/design_eval_cli.py choice-audit templates/choice-table.example.json --config configs/genre-action.yaml
 python -B tools/design_eval_cli.py economy-sim templates/economy-graph.example.json --turns 30 --runs 200 --seed 42
 python -B tools/design_eval_cli.py pacing-curve templates/pacing-timeline.example.json --svg out/pacing.svg
+python -B tools/design_eval_cli.py balance-curve templates/balance-curve.example.json --svg out/balance.svg --out out/balance.json
 
 # 从试玩评测产物一键合成 F1-F8 参考设计分（仍严格保持 AI 4.5 硬封顶）
 python -B tools/design_eval_cli.py score \

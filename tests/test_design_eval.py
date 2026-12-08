@@ -58,7 +58,7 @@ def test_rules_json_weights_and_structure() -> None:
     }
     assert rules["dimensions"]["F3"]["handles_p0"] is True
     assert EVIDENCE_CAPS == {"E3": 5.0, "E2": 4.5, "E1": 3.5, "E0": None}
-    assert set(REDLINE_IDS) == {"DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06"}
+    assert set(REDLINE_IDS) == {"DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06", "DR-07"}
     assert set(rules["genres"].keys()) == {
         "action",
         "platformer",

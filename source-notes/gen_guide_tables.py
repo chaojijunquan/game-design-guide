@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 DIM_ORDER = ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8")
-REDLINE_ORDER = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
+REDLINE_ORDER = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06", "DR-07")
 GENRE_ORDER = (
     "action",
     "platformer",
@@ -158,6 +158,16 @@ def _format_redline_threshold(code: str, row: Dict[str, Any]) -> str:
             f"{_fmt_pct(row['relief_ratio_min'])}–{_fmt_pct(row['relief_ratio_max'])}、"
             f"连续高压 > {_fmt_num(row['max_continuous_high_pressure_s'])}s 或空等 ≥ {_fmt_pct(row['max_dead_wait_ratio'])}"
         )
+    if code == "DR-07":
+        fband = row.get("fodder_htk_band") or [2, 6]
+        return (
+            f"小怪 HTK 不在 {fband[0]}–{fband[1]}（>{row.get('fodder_htk_block', 15)} 阻断）、"
+            f"非割草 1 击死 > {_fmt_pct(row.get('trivial_oneshot_max_ratio', 0.80))}、"
+            f"假弱点/升级有效断点 < {_fmt_pct(row.get('min_upgrade_breakpoint_efficiency', 0.50))}、"
+            f"无预警瞬融 < {_fmt_num(row.get('min_instant_melt_ttd_s', 1.0))}s、"
+            f"单波跳变 > +{_fmt_pct(row.get('max_wave_spike_ratio', 0.45))}（>+{_fmt_pct(row.get('block_wave_spike_ratio', 0.70))} 阻断）"
+            f"或顿帧 > {_fmt_num(row.get('max_hitstop_ms_per_s', 300.0))}ms/s"
+        )
     return str(row.get("description") or "")
 
 
@@ -275,6 +285,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--rules", default="data/design-rules.v1.0.json")
     parser.add_argument("--files", nargs="*", default=None)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
 
     files = args.files if args.files else ["README.md", "游戏设计指南.md"]

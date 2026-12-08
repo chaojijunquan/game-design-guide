@@ -36,7 +36,7 @@ CODE_MIRRORS = (
     "phaser/pacing-economy-director.js",
     "unity/PacingEconomyDirector.cs",
 )
-REDLINES = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
+REDLINES = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06", "DR-07")
 GENRES = (
     "action",
     "platformer",

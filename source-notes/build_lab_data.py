@@ -38,6 +38,7 @@ def build_payload() -> Dict[str, Any]:
         "loop": "loop-spec.example.json",
         "choices": "choice-table.example.json",
         "pacing": "pacing-timeline.example.json",
+        "balance": "balance-curve.example.json",
         "economy": "economy-graph.example.json",
         "evidence": "design-evidence.example.json",
     }

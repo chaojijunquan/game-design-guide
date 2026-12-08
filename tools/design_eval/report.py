@@ -111,7 +111,7 @@ def _render_evolution_section(
         lines.extend(
             [
                 "",
-                "### 红线消解清单（DR-01..DR-06）",
+                "### 红线消解清单（DR-01..DR-07）",
                 "",
                 "- **已消除**：" + (", ".join(f"`{c}` {prev_rls[c]}" for c in cleared) if cleared else "无"),
                 "- **新增**：" + (", ".join(f"`{c}` {cur_rls[c]}" for c in added) if added else "无"),
@@ -156,6 +156,7 @@ def generate_report(
     choice_audit: Optional[Mapping[str, Any]] = None,
     economy_sim: Optional[Mapping[str, Any]] = None,
     pacing_curve: Optional[Mapping[str, Any]] = None,
+    balance_curve: Optional[Mapping[str, Any]] = None,
     prescriptions: Optional[Mapping[str, Any]] = None,
     previous_score: Optional[Mapping[str, Any]] = None,
     previous_prescriptions: Optional[Mapping[str, Any]] = None,
@@ -204,7 +205,7 @@ def generate_report(
             f"| {fd} | {e.get('name', fd)} | {e.get('weight', '-')}% | {pt_dims} | {e.get('evidence_level', 'E0')} | {raw_disp} | {eff_disp} | {remark} |"
         )
 
-    lines.extend(["", "## 3. 设计红线清单（DR-01..DR-06）", ""])
+    lines.extend(["", "## 3. 设计红线清单（DR-01..DR-07）", ""])
     redlines = ds.get("redlines") or []
     if redlines:
         for rl in redlines:
@@ -213,7 +214,7 @@ def generate_report(
                 f"- **{rl.get('code')} {rl.get('title')}**（`{rl.get('severity')}` / {flag}）：{rl.get('detail')}"
             )
     else:
-        lines.append("- 本轮未检出 DR-01..DR-06 设计红线。")
+        lines.append("- 本轮未检出 DR-01..DR-07 设计红线。")
 
     lines.extend(["", "## 4. MDA、核心循环与认知负荷审计", ""])
     if brief_audit:
@@ -258,8 +259,23 @@ def generate_report(
             f"空等占比 `{_fmt((pacing_curve.get('dead_wait_ratio') or 0) * 100)}%`，"
             f"四画像单调梯度正常=`{pg.get('monotonic_ok')}`。"
         )
-    else:
-        lines.append("- 本轮未传入 `pacing-curve` 子报告。")
+    if balance_curve:
+        n1 = balance_curve.get("n1_enemy_tiers") or {}
+        n2 = balance_curve.get("n2_breakpoints") or {}
+        n4 = balance_curve.get("n4_difficulty_curve") or {}
+        n6 = balance_curve.get("n6_hitfeel_coupling") or {}
+        eff = n2.get("upgrade_breakpoint_efficiency")
+        eff_disp = f"{_fmt(eff * 100)}%" if eff is not None else "未提供"
+        lines.append(
+            f"- **战斗数值与难度曲线（{balance_curve.get('status')}）**："
+            f"适用战斗=`{balance_curve.get('combat_applicable')}`，海绵敌数=`{n1.get('sponge_count', 0)}`，"
+            f"小怪 1 击死占比=`{_fmt((n1.get('trivial_oneshot_ratio') or 0) * 100)}%`，"
+            f"升级有效 HTK 断点率=`{eff_disp}`，"
+            f"最大单波跳变=`+{_fmt((n4.get('max_wave_spike_ratio') or 0) * 100)}%`，"
+            f"顿帧负载=`{_fmt(n6.get('hitstop_ms_per_s'))}/{_fmt(n6.get('max_hitstop_ms_per_s'))}ms/s`。"
+        )
+    if not pacing_curve and not balance_curve:
+        lines.append("- 本轮未传入 `pacing-curve` 或 `balance-curve` 子报告。")
 
     lines.extend(["", "## 7. 优先改造处方与五仓正交分流", ""])
     syndromes = pr.get("syndromes") or []

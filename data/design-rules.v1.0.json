@@ -134,6 +134,23 @@
       "max_continuous_high_pressure_s": 120.0,
       "max_dead_wait_ratio": 0.15,
       "description": "开场首反馈过慢、连续高压超过 120 秒无喘息谷，或空等占比达到 15% 以上。"
+    },
+    "DR-07": {
+      "title": "战斗数值颗粒度与难度曲线断层",
+      "severity": "P1",
+      "blocking": false,
+      "dimensions": ["F4", "F5", "F6"],
+      "fodder_htk_band": [2, 6],
+      "fodder_htk_block": 15,
+      "trivial_oneshot_max_ratio": 0.80,
+      "min_upgrade_breakpoint_efficiency": 0.50,
+      "min_instant_melt_ttd_s": 1.0,
+      "max_wave_spike_ratio": 0.45,
+      "block_wave_spike_ratio": 0.70,
+      "max_monotonic_waves": 4,
+      "min_empowerment_drop": 0.12,
+      "max_hitstop_ms_per_s": 300.0,
+      "description": "小怪刮痧海绵/一碰即碎、假弱点或无效升级断点、无预警瞬融、兰彻斯特并发断崖陡墙或顿帧预算超限，破坏风险回报与战斗心流。"
     }
   },
   "mda_aesthetics": {
@@ -241,6 +258,25 @@
         "mid": [0.05, 0.30],
         "skilled": [0.45, 0.85],
         "learner": [0.25, 0.65]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 4],
+        "elite_htk_band": [8, 18],
+        "boss_htk_band": [35, 120],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [5, 9],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 2.0,
+        "elite_ttk_band_s": [5.0, 10.0],
+        "respite_window_s": [3.0, 6.0],
+        "lanchester_alpha_melee": 1.15,
+        "lanchester_alpha_ranged": 1.35,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 300.0
       }
     },
     "platformer": {
@@ -259,6 +295,25 @@
         "mid": [0.35, 0.65],
         "skilled": [0.75, 0.96],
         "learner": [0.45, 0.80]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [1, 4],
+        "fodder_htk_sweetspot": [2, 3],
+        "elite_htk_band": [6, 14],
+        "boss_htk_band": [25, 80],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [4, 7],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 2.0,
+        "elite_ttk_band_s": [4.0, 9.0],
+        "respite_window_s": [3.0, 6.0],
+        "lanchester_alpha_melee": 1.10,
+        "lanchester_alpha_ranged": 1.25,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 260.0
       }
     },
     "shooter": {
@@ -277,6 +332,25 @@
         "mid": [0.20, 0.50],
         "skilled": [0.60, 0.90],
         "learner": [0.35, 0.72]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 4],
+        "elite_htk_band": [8, 18],
+        "boss_htk_band": [30, 100],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [5, 9],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 2.0,
+        "elite_ttk_band_s": [5.0, 10.0],
+        "respite_window_s": [3.0, 6.0],
+        "lanchester_alpha_melee": 1.15,
+        "lanchester_alpha_ranged": 1.40,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 220.0
       }
     },
     "card-rpg": {
@@ -295,6 +369,25 @@
         "mid": [0.15, 0.45],
         "skilled": [0.55, 0.90],
         "learner": [0.35, 0.70]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 5],
+        "fodder_htk_sweetspot": [2, 4],
+        "elite_htk_band": [6, 15],
+        "boss_htk_band": [20, 60],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [5, 10],
+        "player_elite_ttd_hits": [3, 5],
+        "min_heavy_telegraph_s": 0.0,
+        "fodder_ttk_max_s": 15.0,
+        "elite_ttk_band_s": [25.0, 75.0],
+        "respite_window_s": [5.0, 15.0],
+        "lanchester_alpha_melee": 1.15,
+        "lanchester_alpha_ranged": 1.25,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 300.0
       }
     },
     "tower-defense": {
@@ -313,6 +406,25 @@
         "mid": [0.35, 0.65],
         "skilled": [0.70, 0.95],
         "learner": [0.45, 0.80]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 5],
+        "elite_htk_band": [10, 22],
+        "boss_htk_band": [40, 150],
+        "weakpoint_htk_max": 3,
+        "player_fodder_ttd_hits": [8, 20],
+        "player_elite_ttd_hits": [2, 5],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 3.0,
+        "elite_ttk_band_s": [6.0, 14.0],
+        "respite_window_s": [5.0, 12.0],
+        "lanchester_alpha_melee": 1.10,
+        "lanchester_alpha_ranged": 1.25,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 240.0
       }
     },
     "management": {
@@ -331,6 +443,25 @@
         "mid": [0.60, 0.85],
         "skilled": [0.80, 0.98],
         "learner": [0.65, 0.90]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 4],
+        "elite_htk_band": [8, 18],
+        "boss_htk_band": [25, 80],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [5, 10],
+        "player_elite_ttd_hits": [2, 5],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 5.0,
+        "elite_ttk_band_s": [10.0, 25.0],
+        "respite_window_s": [5.0, 15.0],
+        "lanchester_alpha_melee": 1.10,
+        "lanchester_alpha_ranged": 1.20,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 200.0
       }
     },
     "survival-crafting": {
@@ -349,6 +480,25 @@
         "mid": [0.45, 0.75],
         "skilled": [0.75, 0.95],
         "learner": [0.55, 0.85]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 5],
+        "elite_htk_band": [8, 18],
+        "boss_htk_band": [30, 100],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [5, 9],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 2.5,
+        "elite_ttk_band_s": [6.0, 12.0],
+        "respite_window_s": [4.0, 8.0],
+        "lanchester_alpha_melee": 1.15,
+        "lanchester_alpha_ranged": 1.30,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 280.0
       }
     },
     "puzzle": {
@@ -367,6 +517,25 @@
         "mid": [0.70, 0.92],
         "skilled": [0.88, 1.0],
         "learner": [0.75, 0.95]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [2, 4],
+        "elite_htk_band": [6, 16],
+        "boss_htk_band": [18, 45],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [4, 8],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.0,
+        "fodder_ttk_max_s": 3.0,
+        "elite_ttk_band_s": [6.0, 15.0],
+        "respite_window_s": [3.0, 8.0],
+        "lanchester_alpha_melee": 1.05,
+        "lanchester_alpha_ranged": 1.15,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 250.0
       }
     },
     "narrative": {
@@ -385,6 +554,10 @@
         "mid": [0.75, 0.96],
         "skilled": [0.85, 1.0],
         "learner": [0.70, 0.95]
+      },
+      "balance_targets": {
+        "combat_applicable": false,
+        "exemption_reason": "剧情叙事与视觉小说默认豁免战斗 TTK/HTK 颗粒度子项，改以叙事张力与抉择节拍评估。"
       }
     },
     "pvp-party": {
@@ -403,6 +576,25 @@
         "mid": [0.35, 0.58],
         "skilled": [0.55, 0.80],
         "learner": [0.35, 0.65]
+      },
+      "balance_targets": {
+        "combat_applicable": true,
+        "fodder_htk_band": [2, 6],
+        "fodder_htk_sweetspot": [3, 4],
+        "elite_htk_band": [8, 16],
+        "boss_htk_band": [25, 80],
+        "weakpoint_htk_max": 2,
+        "player_fodder_ttd_hits": [4, 8],
+        "player_elite_ttd_hits": [2, 4],
+        "min_heavy_telegraph_s": 0.5,
+        "fodder_ttk_max_s": 2.0,
+        "elite_ttk_band_s": [4.0, 9.0],
+        "respite_window_s": [3.0, 6.0],
+        "lanchester_alpha_melee": 1.15,
+        "lanchester_alpha_ranged": 1.35,
+        "max_wave_spike_ratio": 0.45,
+        "min_empowerment_drop": 0.12,
+        "max_hitstop_ms_per_s": 260.0
       }
     }
   },

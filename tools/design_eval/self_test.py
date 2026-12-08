@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Dict
 
+from .balance_curve import analyze_balance_curve, render_balance_curve_svg
 from .brief import audit_brief, export_playtest_brief
 from .choice_audit import audit_choices
 from .economy_sim import simulate_economy
@@ -227,8 +228,37 @@ def run_self_test() -> int:
     )
     assert "F7" not in {d for it in vn_rx["prescriptions"] for d in it["design_dims"]}
 
+    # 10. v1.3 checks: balance-curve N1-N6 + DR-07 + SVG + narrative exemption + balance_telemetry
+    bal_ok = analyze_balance_curve(
+        {
+            "genre": "action",
+            "player": {"hp": 100, "base_damage": 25, "attack_rate": 2.5, "first_hit_s": 0.15, "hit_prob": 0.9, "hitstop_ms": 60},
+            "enemies": [
+                {"id": "g", "tier": "fodder", "hp": 80, "weakpoint_mult": 2.0, "enemy_damage": 15, "attack_rate": 0.75, "telegraph_s": 0.45, "power_unit": 15},
+                {"id": "k", "tier": "elite", "hp": 220, "shield": 50, "armor": 25, "weakpoint_mult": 1.8, "enemy_damage": 35, "attack_rate": 0.5, "telegraph_s": 0.7, "power_unit": 45},
+            ],
+            "upgrades": [{"id": "u1", "damage_mult": 1.3}, {"id": "u2", "damage_mult": 1.8}],
+            "waves": [
+                {"wave": 1, "player_power": 100, "respite_s": 4.0, "spawns": [{"enemy_id": "g", "count": 4}]},
+                {"wave": 2, "player_power": 135, "respite_s": 5.0, "is_elite_peak": True, "spawns": [{"enemy_id": "k", "count": 2}, {"enemy_id": "g", "count": 2}]},
+                {"wave": 3, "player_power": 160, "respite_s": 4.0, "spawns": [{"enemy_id": "g", "count": 5}]},
+            ],
+        },
+        rules=rules,
+    )
+    assert bal_ok["status"] == "pass" and len(bal_ok["n6_hitfeel_coupling"]["feedback_director_mapping"]) == 4
+    bal_svg = render_balance_curve_svg({}, bal_ok)
+    assert "<svg" in bal_svg and "HTK" in bal_svg
+    bal_sponge = analyze_balance_curve(
+        {"genre": "action", "player": {"hp": 100, "base_damage": 25, "attack_rate": 2.0}, "enemies": [{"id": "s", "tier": "fodder", "hp": 625}]},
+        rules=rules,
+    )
+    assert bal_sponge["status"] == "fail" and any(x["code"] == "DR-07" and x["blocking"] for x in bal_sponge["redlines"])
+    bal_vn = analyze_balance_curve({"genre": "narrative"}, rules=rules)
+    assert bal_vn["combat_applicable"] is False and bal_vn["status"] == "not_applicable"
+
     print(
-        "SELF-TEST OK (design_eval v1.2: rules=100%, 10 genres, 6 redlines DR-01..DR-06, "
+        "SELF-TEST OK (design_eval v1.3: rules=100%, 10 genres, 7 redlines DR-01..DR-07, "
         f"ai_cap={s_ai['weighted']['total']}, human={s_hum['weighted']['total']}, "
         f"vn_renorm={vn_sc['weighted']['total']}/{vn_sc['weighted']['applicable_weight']}, "
         f"prescriptions={len(pr_res['prescriptions'])})"

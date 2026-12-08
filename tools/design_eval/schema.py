@@ -41,7 +41,7 @@ EVIDENCE_CAPS: Dict[str, Optional[float]] = {
 
 AI_CAP: float = 4.5
 
-REDLINE_IDS: Tuple[str, ...] = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06")
+REDLINE_IDS: Tuple[str, ...] = ("DR-01", "DR-02", "DR-03", "DR-04", "DR-05", "DR-06", "DR-07")
 
 GENRES: Tuple[str, ...] = (
     "action",
@@ -212,7 +212,7 @@ def validate_rules_integrity(rules: Mapping[str, Any]) -> None:
         raise ValueError(f"F1..F8 weights must sum to 100, got {weight_sum}")
     redlines = rules.get("redlines")
     if not isinstance(redlines, Mapping) or any(r not in redlines for r in REDLINE_IDS):
-        raise ValueError("rules.redlines must define DR-01..DR-06")
+        raise ValueError("rules.redlines must define DR-01..DR-07")
     genres = rules.get("genres")
     if not isinstance(genres, Mapping) or any(g not in genres for g in GENRES):
         raise ValueError(f"rules.genres must define all 10 genres: {GENRES}")
