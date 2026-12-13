@@ -12,7 +12,7 @@
 
 [**▶ 在线实验室**](https://chaojijunquan.github.io/game-design-guide/) · [离线源码](demo/design-lab.html) · [13 章完整图文指南](游戏设计指南.md) · [Agent Skills 一键安装](#agent-skills-与一键安装) · [CLI 速查](#零依赖-cli-速查)
 
-姊妹仓：[游戏试玩评测指南](https://github.com/chaojijunquan/game-playtest-guide)（[在线实验室](https://chaojijunquan.github.io/game-playtest-guide/)） · [游戏打击感指南](https://github.com/chaojijunquan/game-hit-feel-guide)（[在线实验室](https://chaojijunquan.github.io/game-hit-feel-guide/)） · [游戏 UI 指南](https://github.com/chaojijunquan/game-ui-guide)（[在线实验室](https://chaojijunquan.github.io/game-ui-guide/)） · [游戏开发指南](https://github.com/chaojijunquan/game-dev-guide)（[在线文档](https://chaojijunquan.github.io/game-dev-guide/)）
+姊妹仓：[游戏试玩评测指南](https://github.com/chaojijunquan/game-playtest-guide)（[在线实验室](https://chaojijunquan.github.io/game-playtest-guide/)） · [游戏打击感指南](https://github.com/chaojijunquan/game-hit-feel-guide)（[在线实验室](https://chaojijunquan.github.io/game-hit-feel-guide/)） · [游戏 UI 指南](https://github.com/chaojijunquan/game-ui-guide)（[在线实验室](https://chaojijunquan.github.io/game-ui-guide/)） · [游戏开发指南](https://github.com/chaojijunquan/game-dev-guide)（[在线文档](https://chaojijunquan.github.io/game-dev-guide/)） · [游戏特效指南](https://github.com/chaojijunquan/game-vfx-guide)
 
 <img src="images/gif00-hero-design-lab.gif" alt="游戏设计离线交互实验室总览：Koster 组块走廊、MDA 同心循环、Sid Meier 决策熵、Schell 锯齿曲线、Machinations 经济模拟与试玩处方工作台" width="100%">
 
