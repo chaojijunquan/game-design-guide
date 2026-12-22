@@ -15,6 +15,25 @@ from .schema import (
 )
 
 
+# 与 game-playtest-* 遥测的敌人层级同一套叫法
+TIER_ALIASES: Dict[str, str] = {
+    **dict.fromkeys(("fodder", "minion", "small", "normal", "trash", "小怪", "杂兵"), "fodder"),
+    **dict.fromkeys(("elite", "miniboss", "mini_boss", "mini-boss", "heavy", "champion", "lieutenant", "精英"), "elite"),
+    **dict.fromkeys(("boss", "final_boss", "raid_boss", "首领"), "boss"),
+}
+
+
+def _pick(raw: Any, default: str, table: Mapping[str, str], where: str) -> str:
+    token = str(raw or default).strip().lower()
+    if token not in table:
+        raise ValueError(f"{where}={raw!r} 不认识；可用 {' / '.join(dict.fromkeys(table.values()))}")
+    return table[token]
+
+
+ARMOR_TYPES: Dict[str, str] = {"ratio": "ratio", "flat": "flat"}
+ATTACK_TYPES: Dict[str, str] = {"melee": "melee", "ranged": "ranged"}
+
+
 def _median(vals: Sequence[float]) -> Optional[float]:
     clean = sorted(float(v) for v in vals if v is not None)
     if not clean:
@@ -209,7 +228,7 @@ def analyze_balance_curve(
 
     horde_mode = bool(spec.get("horde_mode", False))
     armor_cfg = spec.get("armor_model") if isinstance(spec.get("armor_model"), Mapping) else {}
-    def_armor_type = str(armor_cfg.get("type") or "ratio").strip().lower()
+    def_armor_type = _pick(armor_cfg.get("type"), "ratio", ARMOR_TYPES, "armor_model.type")
     def_armor_k = float(as_float(armor_cfg.get("k")) or 100.0)
     def_min_dmg = float(as_float(armor_cfg.get("min_dmg")) or 1.0)
 
@@ -251,12 +270,14 @@ def analyze_balance_curve(
     for idx, e in enumerate(raw_enemies):
         eid = str(e.get("id") or f"enemy_{idx + 1}")
         ename = str(e.get("name") or eid)
-        tier = str(e.get("tier") or "fodder").strip().lower()
+        tier = _pick(e.get("tier"), "fodder", TIER_ALIASES, f"enemies[{idx}].tier")
         hp = float(as_float(e.get("hp")) or 0.0)
         shield = float(as_float(e.get("shield")) or 0.0)
+        if hp + shield <= 0.0:
+            raise ValueError(f"enemies[{idx}]（{eid}）没有大于 0 的 hp 或 shield，算不出击杀刀数")
         armor = float(as_float(e.get("armor")) or 0.0)
         sh_armor = float(as_float(e.get("shield_armor")) or 0.0)
-        a_type = str(e.get("armor_type") or def_armor_type).strip().lower()
+        a_type = _pick(e.get("armor_type"), def_armor_type, ARMOR_TYPES, f"enemies[{idx}].armor_type")
         a_k = float(as_float(e.get("armor_k")) or def_armor_k)
         a_min = float(as_float(e.get("min_dmg")) or def_min_dmg)
         wp_mult = float(as_float(e.get("weakpoint_mult")) or p_wp_mult)
@@ -448,7 +469,7 @@ def analyze_balance_curve(
             "id": eid,
             "name": ename,
             "tier": tier,
-            "attack_type": str(e.get("attack_type") or "melee").strip().lower(),
+            "attack_type": _pick(e.get("attack_type"), "melee", ATTACK_TYPES, f"enemies[{idx}].attack_type"),
             "power_unit": float(raw_pu) if raw_pu is not None else default_pu,
             "hp": hp,
             "shield": shield,
@@ -579,13 +600,15 @@ def analyze_balance_curve(
                     continue
                 eid = str(sp.get("enemy_id") or "")
                 einfo = enemy_lookup.get(eid)
-                atk_type = str(sp.get("attack_type") or (einfo["attack_type"] if einfo else "melee")).strip().lower()
+                atk_type = _pick(sp.get("attack_type"), einfo["attack_type"] if einfo else "melee", ATTACK_TYPES, f"waves[{widx}].spawns[].attack_type")
                 sp_alpha = as_float(sp.get("lanchester_alpha"))
                 if sp_alpha is None:
                     sp_alpha = alpha_ranged if atk_type == "ranged" else alpha_melee
                 u_pow = as_float(sp.get("power_unit"))
                 if u_pow is None:
-                    u_pow = einfo["power_unit"] if einfo else 15.0
+                    if einfo is None:
+                        raise ValueError(f"waves[{widx}] 的 enemy_id={eid!r} 不在 enemies 里，也没写 power_unit；可用 {' / '.join(enemy_lookup)}")
+                    u_pow = einfo["power_unit"]
                 if einfo and einfo["tier"] in ("elite", "boss"):
                     has_elite_spawn = True
                 c_pow += float(u_pow) * (float(cnt) ** float(sp_alpha))
@@ -703,6 +726,9 @@ def analyze_balance_curve(
 
     blocking = [x for x in redlines if x.get("blocking")]
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
+    if not raw_enemies and not any(w["challenge_power"] for w in wave_rows):
+        status = "untested"
+        warnings.append("没有 enemies，waves 里也没有压力数值，战斗数值什么都没检查（只有 upgrades 算不出断点）。")
 
     _, player_ehp_ref, _ = _dual_layer_ehp_and_htk(
         p_hp, p_shield, p_armor, p_shield_armor, 20.0, armor_type=def_armor_type, k=def_armor_k, min_dmg=def_min_dmg

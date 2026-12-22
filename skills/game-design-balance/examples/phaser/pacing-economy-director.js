@@ -185,6 +185,7 @@ export class PacingEconomyDirector {
     return this._mutatePool(poolId, Math.max(0, baseRate + catchup));
   }
 
+  /** 维护费：不够就扣到 0 并返回 true。买东西必须传 required = true，钱不够才会返回 false。 */
   applyDrain(poolId, baseRate, required = false) {
     const pool = this._pools.get(poolId);
     if (!pool) return false;

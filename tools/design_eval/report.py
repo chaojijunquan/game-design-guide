@@ -277,7 +277,7 @@ def generate_report(
     if not pacing_curve and not balance_curve:
         lines.append("- 本轮未传入 `pacing-curve` 或 `balance-curve` 子报告。")
 
-    lines.extend(["", "## 7. 优先改造处方与五仓正交分流", ""])
+    lines.extend(["", "## 7. 优先改造处方与姊妹仓正交分流", ""])
     syndromes = pr.get("syndromes") or []
     if syndromes:
         lines.append("### 联合症候群诊断")

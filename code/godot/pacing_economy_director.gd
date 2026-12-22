@@ -215,6 +215,7 @@ func apply_source(pool_id: String, base_rate: float) -> float:
 
 
 ## Applies a drain outflow with negative-feedback inflation damping above `inflation_threshold`.
+## 维护费：不够就扣到 0 并返回 true。买东西必须传 required = true，钱不够才会返回 false。
 func apply_drain(pool_id: String, base_rate: float, required: bool = false) -> bool:
 	if not _pools.has(pool_id):
 		return false

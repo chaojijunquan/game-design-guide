@@ -68,7 +68,7 @@ def render_design_task_card(
         f"- **迭代波次**：`{wave}`",
         f"- **优先级**：`{prio}` | **主证据态**：`{ev_status}`",
         f"- **关联维度**：试玩 `{src_dims}` -> 设计 `{des_dims}` | **红线**：`{redlines}`",
-        f"- **五仓归属**：`{rt.get('repo', 'game-design-guide')}` -> `{rt.get('target_skill', 'game-design-review')}`",
+        f"- **姊妹仓归属**：`{rt.get('repo', 'game-design-guide')}` -> `{rt.get('target_skill', 'game-design-review')}`",
     ]
     if direction:
         lines.append(f"- **改进大方向**：{direction}")
@@ -151,8 +151,8 @@ def render_design_task_card(
             "",
             "## 6. 交回与闭环复测（防「改 A 坏 B」）",
             "",
-            f"- **跨仓交接说明**：{rt.get('handoff_note', '实验通过后按五仓职责交接实现。')}",
-            "- 灰盒实验验证通过并合入主分支后，必须回到 `game-playtest-guide` 同口径复测并执行防回退对照：",
+            f"- **跨仓交接说明**：{rt.get('handoff_note', '实验通过后按姊妹仓职责交接实现。')}",
+            "- 灰盒实验验证通过并合入主分支后，必须回到 `game-playtest-guide` 同口径复测并执行防回退对照（`playtest_eval_cli.py` 在 `game-playtest-eval` 技能的 `scripts/` 里）：",
             "  ```bash",
             "  python -B playtest_eval_cli.py report r2/metrics.json r2/primary.json r2/merged.json r2/gate-internal.json --previous-merged r1/merged.json --findings r2/findings.json --video r2/video-score.json --out r2/report.md",
             "  ```",

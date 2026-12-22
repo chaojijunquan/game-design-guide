@@ -14,6 +14,10 @@ from .schema import (
 )
 
 HIGH_PRESSURE_PHASES = {"pressure", "peak", "boss"}
+PHASES = ("hook", "pressure", "peak", "boss", "relief", "dead_wait")
+PERSONAS = ("novice", "mid", "skilled", "learner")
+# game-playtest-* 的画像名
+PERSONA_ALIASES = {"serious": "skilled", "learning": "learner"}
 
 
 def analyze_pacing(
@@ -43,6 +47,12 @@ def analyze_pacing(
     max_dead_wait = float(thresholds.get("max_dead_wait_ratio", dr06.get("max_dead_wait_ratio", 0.15)))
 
     raw_segments = [s for s in (timeline.get("segments") or []) if isinstance(s, Mapping)]
+    untimed = [
+        f"segments[{i}]"
+        for i, s in enumerate(raw_segments)
+        if float(as_float(s.get("end_s")) or 0.0) <= float(as_float(s.get("start_s")) or 0.0)
+    ]
+    unknown_phases = sorted({str(s.get("phase") or "pressure").strip().lower() for s in raw_segments} - set(PHASES))
     segments = sorted(raw_segments, key=lambda s: float(as_float(s.get("start_s")) or 0.0))
 
     total_s = as_float(timeline.get("total_duration_s"))
@@ -134,12 +144,23 @@ def analyze_pacing(
     if peak_count > 0 and relief_count == 0 and total_s >= 90.0:
         warnings.append("整局未安排喘息谷，缺少锯齿兴趣曲线交替。")
 
+    if untimed:
+        warnings.append(f"{'、'.join(untimed)} 没有有效的 start_s / end_s，时长按 0 算。")
+    if unknown_phases:
+        warnings.append(f"不认识的阶段名 {', '.join(unknown_phases)}，只按 intensity >= 65 判高压；可用 {' / '.join(PHASES)}。")
+
     # 4-persona flow gradient check
-    personas_in = timeline.get("personas") if isinstance(timeline.get("personas"), Mapping) else {}
+    personas_in = dict(timeline["personas"]) if isinstance(timeline.get("personas"), Mapping) else {}
+    for other, ours in PERSONA_ALIASES.items():
+        if other in personas_in:
+            personas_in.setdefault(ours, personas_in.pop(other))
+    unknown_personas = sorted(set(personas_in) - set(PERSONAS))
+    if unknown_personas:
+        warnings.append(f"不认识的画像名 {', '.join(unknown_personas)}，没有参与胜率检查；可用 {' / '.join(PERSONAS)}。")
     bands = cfg.get("persona_win_rate_bands") or genre_spec.get("persona_win_rate_bands") or {}
     persona_rates: Dict[str, Optional[float]] = {}
     band_deviations: List[Dict[str, Any]] = []
-    for pname in ("novice", "mid", "skilled", "learner"):
+    for pname in PERSONAS:
         node = personas_in.get(pname)
         wr = as_float(node.get("win_rate") if isinstance(node, Mapping) else node)
         persona_rates[pname] = wr
@@ -153,9 +174,7 @@ def analyze_pacing(
 
     monotonic_ok = True
     nov, mid, skl = persona_rates.get("novice"), persona_rates.get("mid"), persona_rates.get("skilled")
-    serious_node = personas_in.get("serious")
-    serious_wr = as_float(serious_node.get("win_rate") if isinstance(serious_node, Mapping) else serious_node)
-    upper_ref = skl if skl is not None else serious_wr
+    upper_ref = skl
 
     if nov is not None and skl is not None and nov > skl + 1e-9:
         monotonic_ok = False
@@ -178,6 +197,9 @@ def analyze_pacing(
 
     blocking = [x for x in redlines if x.get("blocking")]
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
+    if len(untimed) == len(segments):
+        status = "untested"
+        warnings.append("没有带时长的 segments，喘息、高压与空等都没检查。")
 
     return {
         "subcommand": "pacing-curve",

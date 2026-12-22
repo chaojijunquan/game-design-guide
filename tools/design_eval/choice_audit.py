@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Mapping, Optional, Set
 
+from .balance_curve import _pick
 from .schema import (
     as_float,
     load_rules_json,
@@ -12,6 +13,9 @@ from .schema import (
     normalize_genre,
     round_half_up,
 )
+
+
+UPGRADE_KINDS: Dict[str, str] = {k: k for k in ("keystone", "utility", "stat_filler")}
 
 
 def _shannon_normalized_entropy(weights: List[float]) -> Optional[float]:
@@ -52,6 +56,9 @@ def audit_choices(
     block_share = float(thresholds.get("dominant_block_share", dr02.get("block_share", 0.80)))
     min_entropy = float(
         thresholds.get("min_normalized_entropy", dr02.get("min_normalized_entropy", 0.70))
+    )
+    block_entropy = float(
+        thresholds.get("block_normalized_entropy", dr02.get("block_normalized_entropy", 0.50))
     )
     min_keystone = float(
         thresholds.get(
@@ -115,7 +122,17 @@ def audit_choices(
                     f"决策点 {dp_id}（{dp_name}）存在支配策略倾向：{dom_opt} 选择占比 {max_share * 100:.1f}% > {warn_share * 100:.0f}%（预警线）。"
                 )
 
-        if norm_h is not None and norm_h < min_entropy:
+        if norm_h is None:
+            warnings.append(f"决策点 {dp_id}（{dp_name}）没有 pick_rate，选取率与熵没有检查（DR-02 未测）。")
+        elif norm_h < block_entropy and (max_share or 0.0) <= block_share:
+            redlines.append(
+                make_redline(
+                    "DR-02",
+                    f"决策点 {dp_id}（{dp_name}）香农归一化熵 {norm_h} < {block_entropy}，选择几乎固定。",
+                    r,
+                )
+            )
+        elif norm_h < min_entropy:
             warnings.append(
                 f"决策点 {dp_id}（{dp_name}）香农归一化熵 {norm_h} < {min_entropy}，选项分布偏斜。"
             )
@@ -172,7 +189,7 @@ def audit_choices(
     for idx, u in enumerate(upgrades, start=1):
         uid = str(u.get("id") or f"UP-{idx:02d}")
         up_ids.add(uid)
-        kind = str(u.get("kind") or "").strip().lower()
+        kind = _pick(u["kind"], "", UPGRADE_KINDS, f"upgrades[{idx - 1}].kind") if u.get("kind") else ""
         alters = bool(u.get("alters_decision_space", False))
         if kind == "keystone" or (not kind and alters):
             keystone_count += 1
@@ -197,7 +214,9 @@ def audit_choices(
             uid = str(u.get("id") or f"UP-{idx:02d}")
             for target in u.get("synergy_targets") or []:
                 tid = str(target).strip()
-                if tid in adj and tid != uid:
+                if tid not in adj:
+                    raise ValueError(f"upgrades[{idx - 1}].synergy_targets 里的 {tid!r} 不在 upgrades 里；可用 {' / '.join(sorted(adj))}")
+                if tid != uid:
                     adj[uid].add(tid)
                     adj[tid].add(uid)
             for tag in u.get("tags") or []:
@@ -241,6 +260,9 @@ def audit_choices(
 
     blocking = [x for x in redlines if x.get("blocking")]
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
+    if not decision_audits and total_up == 0:
+        status = "untested"
+        warnings.append("没有 decision_points 也没有 upgrades，什么都没检查。")
 
     return {
         "subcommand": "choice-audit",

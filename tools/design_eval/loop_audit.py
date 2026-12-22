@@ -36,6 +36,9 @@ def audit_loop(
     max_words_step = int(
         thresholds.get("max_tutorial_words_per_step", dr04_spec.get("max_tutorial_words_per_step", 45))
     )
+    max_words_interactive = int(
+        thresholds.get("max_interactive_words_per_step", dr04_spec.get("max_interactive_words_per_step", max_words_step * 2))
+    )
     min_elegance = float(
         thresholds.get("min_elegance_ratio", genre_spec.get("elegance_ratio_min", 1.5))
     )
@@ -89,7 +92,7 @@ def audit_loop(
         overload = (duration_s <= 30.0 and unchunked_count > max_concepts_30s) or (
             duration_s > 30.0 and effective_30s_load > max_concepts_30s
         )
-        text_wall = (not interactive and words > max_words_step) or (words > max_words_step * 2)
+        text_wall = (not interactive and words > max_words_step) or (words > max_words_interactive)
 
         if overload:
             redlines.append(
@@ -104,7 +107,7 @@ def audit_loop(
             redlines.append(
                 make_redline(
                     "DR-04",
-                    f"窗口 #{idx}（{start_s:.0f}s-{end_s:.0f}s）出现文字墙（interactive={interactive}, words={words} > {max_words_step}），应改为做中学交互引导。",
+                    f"窗口 #{idx}（{start_s:.0f}s-{end_s:.0f}s）出现文字墙（interactive={interactive}, words={words} > {max_words_interactive if interactive else max_words_step}），应改为做中学交互引导。",
                     r,
                 )
             )
@@ -160,7 +163,11 @@ def audit_loop(
             )
 
     blocking = [x for x in redlines if x.get("blocking")]
+    if not window_audits:
+        warnings.append("没有 onboarding_windows，30 秒概念数与文字墙没有检查（DR-04 未测）。")
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
+    if not atomic and not window_audits and not four_step and not elegance:
+        status = "untested"
 
     return {
         "subcommand": "loop-audit",

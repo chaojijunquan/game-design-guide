@@ -7,6 +7,7 @@ Supported markers:
   - <!-- BEGIN:design-redlines --> ... <!-- END:design-redlines -->
   - <!-- BEGIN:five-repo-bridge --> ... <!-- END:five-repo-bridge -->
   - <!-- BEGIN:genre-matrix --> ... <!-- END:genre-matrix -->
+  - <!-- BEGIN:genre-pacing --> ... <!-- END:genre-pacing -->
 """
 
 from __future__ import annotations
@@ -40,6 +41,9 @@ REPO_ORDER = (
     "game-hit-feel-guide",
     "game-ui-guide",
     "game-dev-guide",
+    "game-vfx-guide",
+    "game-aesthetics-guide",
+    "game-painterly-chibi-3d-guide",
 )
 REPO_LINKS = {
     "game-design-guide": "**`game-design-guide`（本仓）**",
@@ -47,6 +51,9 @@ REPO_LINKS = {
     "game-hit-feel-guide": "[`game-hit-feel-guide`](https://github.com/chaojijunquan/game-hit-feel-guide)",
     "game-ui-guide": "[`game-ui-guide`](https://github.com/chaojijunquan/game-ui-guide)",
     "game-dev-guide": "[`game-dev-guide`](https://github.com/chaojijunquan/game-dev-guide)",
+    "game-vfx-guide": "[`game-vfx-guide`](https://github.com/chaojijunquan/game-vfx-guide)",
+    "game-aesthetics-guide": "`game-aesthetics-guide`（暂未公开）",
+    "game-painterly-chibi-3d-guide": "[`game-painterly-chibi-3d-guide`](https://github.com/chaojijunquan/game-painterly-chibi-3d-guide)",
 }
 MARKER = re.compile(r"<!-- (BEGIN|END):([A-Za-z0-9-]+) -->")
 
@@ -134,18 +141,18 @@ def _format_redline_threshold(code: str, row: Dict[str, Any]) -> str:
     if code == "DR-02":
         return (
             f"单一选项选取率 > {_fmt_pct(row['warn_share'])} 告警 / "
-            f"> {_fmt_pct(row['block_share'])} 阻断；归一化熵 < {_fmt_num(row['min_normalized_entropy'])}"
+            f"> {_fmt_pct(row['block_share'])} 阻断；归一化熵 < {_fmt_num(row['min_normalized_entropy'])} 告警 / < {_fmt_num(row['block_normalized_entropy'])} 阻断"
         )
     if code == "DR-03":
         return (
             f"死锁率 > {_fmt_pct(row['max_deadlock_rate'])}、"
             f"通胀比 > {_fmt_num(row['max_inflation_ratio'])}×、"
-            f"通缩 < {_fmt_num(row['min_deflation_ratio'])}× 或存在套利环"
+            f"关键资源池期末 < 初值的 {_fmt_pct(row['min_deflation_ratio'])} 或存在套利环"
         )
     if code == "DR-04":
         return (
             f"30 秒窗口未组块新概念 > {row['max_unchunked_concepts_30s']} 个，"
-            f"或单步教学说明 > {row['max_tutorial_words_per_step']} 字"
+            f"或单步说明 > {row['max_tutorial_words_per_step']} 字（边玩边看的交互说明 > {row['max_interactive_words_per_step']} 字）"
         )
     if code == "DR-05":
         return (
@@ -154,9 +161,8 @@ def _format_redline_threshold(code: str, row: Dict[str, Any]) -> str:
         )
     if code == "DR-06":
         return (
-            f"首钩子 > {_fmt_num(row['max_hook_s'])}s、喘息谷不在 "
-            f"{_fmt_pct(row['relief_ratio_min'])}–{_fmt_pct(row['relief_ratio_max'])}、"
-            f"连续高压 > {_fmt_num(row['max_continuous_high_pressure_s'])}s 或空等 ≥ {_fmt_pct(row['max_dead_wait_ratio'])}"
+            f"首钩子、连续高压超过品类上限（动作 {_fmt_num(row['max_hook_s'])}s / {_fmt_num(row['max_continuous_high_pressure_s'])}s），"
+            f"喘息谷低于品类下限（动作 {_fmt_pct(row['relief_ratio_min'])}；高于上限只告警），或空等 ≥ {_fmt_pct(row['max_dead_wait_ratio'])}"
         )
     if code == "DR-07":
         fband = row.get("fodder_htk_band") or [2, 6]
@@ -223,7 +229,27 @@ def render_genre_matrix(rules: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_genre_pacing(rules: Dict[str, Any]) -> str:
+    """给 game-design-balance 的节奏参考：10 个品类的首反馈、喘息、高压与四画像胜率带。"""
+    names = ("novice", "mid", "learner", "skilled")
+    lines = [
+        "| 品类 | 首反馈 | 喘息谷 | 连续高压 | " + " | ".join(f"`{n}`" for n in names) + " |",
+        "| --- | ---: | :---: | ---: | " + " | ".join("---" for _ in names) + " |",
+    ]
+    for code in GENRE_ORDER:
+        row = rules["genres"][code]
+        bands = row.get("persona_win_rate_bands") or {}
+        lo, hi = row["relief_ratio_band"]
+        cells = [f"{_fmt_pct(bands[n][0])}–{_fmt_pct(bands[n][1])}" if n in bands else "—" for n in names]
+        lines.append(
+            f"| `{code}` | ≤ {_fmt_num(row['hook_max_s'])}s | {_fmt_pct(lo)}–{_fmt_pct(hi)} | "
+            f"≤ {_fmt_num(row['max_continuous_high_pressure_s'])}s | " + " | ".join(cells) + " |"
+        )
+    return "\n".join(lines)
+
+
 RENDERERS = {
+    "genre-pacing": render_genre_pacing,
     "f1-f8-weights": render_f1_f8_weights,
     "design-redlines": render_design_redlines,
     "five-repo-bridge": render_five_repo_bridge,
@@ -288,7 +314,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
 
-    files = args.files if args.files else ["README.md", "游戏设计指南.md"]
+    files = args.files if args.files else [
+        "README.md",
+        "游戏设计指南.md",
+        "skills/game-design-review/references/rubric-f1-f8-and-redlines.md",
+        "skills/game-design-balance/references/flow-and-interest-curves.md",
+    ]
     rules_path = resolve(args.rules)
     if not rules_path.is_file():
         raise SystemExit(f"rules not found: {rules_path}")

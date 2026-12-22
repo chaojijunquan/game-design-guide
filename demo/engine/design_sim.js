@@ -35,9 +35,10 @@ let h=0;for(const x of w)if(x>0){const p=x / tot;h -=p * Math.log2(p);}
 return rhu(h / Math.log2(w.length),4);
 }
 const pct=(a,q)=>{if(!a.length)return 0;const pos=q *(a.length - 1),lo=Math.floor(pos),hi=Math.min(lo + 1,a.length - 1);return a[lo]*(1 -(pos - lo))+ a[hi]*(pos - lo);};
+const wLim=(r)=>{const d=r.redlines?.["DR-04"]||{};return[+(d.max_tutorial_words_per_step||45),+(d.max_interactive_words_per_step||90)];};
 function auditLoop(spec,rules){
 const r=rOf(rules),g=normG(spec?.genre,r),gs=r.genres?.[g]||{},d4=r.redlines?.["DR-04"]||{};
-const maxC=+(d4.max_unchunked_concepts_30s||3),maxW=+(d4.max_tutorial_words_per_step||45),minEl=+(gs.elegance_ratio_min||1.5),maxH=+(gs.hook_max_s||15);
+const maxC=+(d4.max_unchunked_concepts_30s||3),[maxW,maxI]=wLim(r),minEl=+(gs.elegance_ratio_min||1.5),maxH=+(gs.hook_max_s||15);
 const rls=[],ws=[],at=spec?.atomic_loop||{};
 const missSt=["observe","decide","act","feedback","pattern_update"].filter((k)=>(typeof at[k]==="boolean"?!at[k]:!str(at[k])));
 if(missSt.length)ws.push("原子循环缺失：" + missSt.join(", "));
@@ -47,7 +48,7 @@ const st=num(w.start_s)||0,en=num(w.end_s)??(st + 30),dur=Math.max(1,en - st),ch
 const cnt=(w.new_concepts||[]).map(str).filter((x)=>x&&!ch.has(x)).length,eff=dur<=30?cnt:(rhu(cnt *(30 / dur),2)||0);
 if(cnt>maxUn)maxUn=cnt;
 const words=Math.round(num(w.tutorial_words)||0),inter=w.interactive!==false;
-const ov=(dur<=30&&cnt>maxC)||(dur>30&&eff>maxC),tw=(!inter&&words>maxW)||words>maxW * 2;
+const ov=(dur<=30&&cnt>maxC)||(dur>30&&eff>maxC),tw=(!inter&&words>maxW)||words>maxI;
 if(ov)rls.push(mkRL("DR-04",`窗口#${i + 1} 未组块 ${cnt}>${maxC}`,r));
 if(tw){twCnt++;rls.push(mkRL("DR-04",`窗口#${i + 1} 文字墙(${words}字)`,r));}
 return{window_index:i + 1,start_s:st,end_s:en,unchunked_count:cnt,effective_30s_load:eff,tutorial_words:words,interactive:inter,overload:ov,text_wall:tw};
@@ -60,7 +61,7 @@ if(elR!==null&&elR<minEl)rls.push(mkRL("DR-05",`优雅度 ${elR}<${minEl}`,r));
 return{subcommand:"loop-audit",genre:g,...tail(rls,ws),atomic_loop_complete:!missSt.length,missing_atomic_stages:missSt,max_unchunked_concepts_30s:maxUn,max_allowed_unchunked_30s:maxC,text_wall_windows:twCnt,window_audits:wAud,four_step_coverage:rhu((4 - miss4.length)/ 4,2)||0,missing_onboarding_steps:miss4,first_feedback_hook_s:hookS,elegance_ratio:elR};
 }
 function simulateKosterCorridor(p,rules){
-const r=rOf(rules),c30=Math.max(0.5,+(p.conceptsPer30s||2)),tw=Math.max(15,+(p.twistIntervalS||50)),words=Math.max(0,+(p.tutorialWords||18)),inter=p.interactive!==false,steps=Math.max(0,Math.min(4,Math.round(+(p.fourSteps??4))));
+const r=rOf(rules),[maxW,maxI]=wLim(r),c30=Math.max(0.5,+(p.conceptsPer30s||2)),tw=Math.max(15,+(p.twistIntervalS||50)),words=Math.max(0,+(p.tutorialWords||18)),inter=p.interactive!==false,steps=Math.max(0,Math.min(4,Math.round(+(p.fourSteps??4))));
 const pts=[];let skill=18,ch=22,chunked=0,anx=0,bor=0,flw=0;
 for(let t=0;t<=180;t +=3){
 const pulse=t>0&&t % tw<6?14:0,load=c30 * 8.5 +(inter?0:12)+ Math.max(0,words - 45)* 0.28;
@@ -74,7 +75,7 @@ pts.push({t,skill:rhu(skill,1),challenge:rhu(ch,1),lo:rhu(lo,1),hi:rhu(hi,1),zon
 }
 const n=pts.length,fr=rhu(flw / n,3),ar=rhu(anx / n,3),br=rhu(bor / n,3),rls=[];
 if(c30>3)rls.push(mkRL("DR-04",`30s 新概念 ${c30}>3，跌入噪声焦虑`,r));
-if((!inter&&words>45)||words>90)rls.push(mkRL("DR-04",`单步说明 ${words} 字触发文字墙`,r));
+if((!inter&&words>maxW)||words>maxI)rls.push(mkRL("DR-04",`单步说明 ${words} 字触发文字墙`,r));
 if(tw>95||br>0.35)rls.push(mkRL("DR-05",`变奏间隔 ${tw}s 过长，看穿无聊 ${Math.round(br * 100)}%`,r));
 const lbl=ar>0.35||c30>3?"噪声焦虑区（认知过载）":(br>0.35||tw>95?"看穿无聊区（Grokking）":"四步心流组块走廊");
 return{points:pts,flow_ratio:fr,anxiety_ratio:ar,boredom_ratio:br,chunked_patterns:chunked,mode_label:lbl,status:rls.length?(ar>0.45?"fail":"warning"):"pass",redlines:rls};
@@ -103,7 +104,7 @@ return{subcommand:"brief",genre:g,...tail(rls,ws),mda_primary:pri,mda_secondary:
 }
 function auditChoices(table,rules){
 const r=rOf(rules),g=normG(table?.genre,r),gs=r.genres?.[g]||{},d2=r.redlines?.["DR-02"]||{},d5=r.redlines?.["DR-05"]||{};
-const wSh=+(d2.warn_share||0.65),bSh=+(d2.block_share||0.8),minH=+(d2.min_normalized_entropy||0.7),minK=+(gs.keystone_ratio_min||d5.min_keystone_ratio||0.3),maxF=+(d5.max_stat_filler_ratio||0.7);
+const wSh=+(d2.warn_share||0.65),bSh=+(d2.block_share||0.8),minH=+(d2.min_normalized_entropy||0.7),blkH=+(d2.block_normalized_entropy||0.5),minK=+(gs.keystone_ratio_min||d5.min_keystone_ratio||0.3),maxF=+(d5.max_stat_filler_ratio||0.7);
 const rls=[],ws=[];
 const dAud=(table?.decision_points||[]).map((dp,idx)=>{
 const id=String(dp.id||`DP-0${idx + 1}`),name=String(dp.name||id),opts=dp.options||[];
@@ -116,7 +117,7 @@ maxS=rhu(sh[bi],4);domO=String(opts[bi].id||opts[bi].name||`opt-${bi}`);
 if(maxS>bSh)rls.push(mkRL("DR-02",`${id} 支配策略：${domO} ${(maxS * 100).toFixed(1)}%>80%`,r));
 else if(maxS>wSh)ws.push(`${id} 支配倾向：${domO} ${(maxS * 100).toFixed(1)}%>65%`);
 }
-if(h!==null&&h<minH)ws.push(`${id} 香农熵 ${h}<${minH}`);
+if(h!==null&&h<blkH&&maxS<=bSh)rls.push(mkRL("DR-02",`${id} 香农熵 ${h}<${blkH}`,r));else if(h!==null&&h<minH)ws.push(`${id} 香农熵 ${h}<${minH}`);
 const missT=[],doms=[];
 opts.forEach((o,k)=>{const oid=str(o.id||o.name||`opt-${k}`);if(!str(o.cost_or_risk)||!str(o.upside)||!str(o.situational_edge))missT.push(oid);if(str(o.dominated_by))doms.push(oid);});
 if(doms.length)rls.push(mkRL("DR-02",`${id} 劣势选项：${doms.join(",")}`,r));else if(missT.length)ws.push(`${id} 缺三角代价`);
@@ -178,7 +179,7 @@ Object.keys(adj).sort().forEach((n)=>dfs(n,n,[n],[],1));return found;
 }
 function simulateEconomy(graph,opts={},rules){
 const r=rOf(rules),g=normG(graph?.genre,r),gs=r.genres?.[g]||{},d3=r.redlines?.["DR-03"]||{};
-const maxDL=+(d3.max_deadlock_rate||0.15),maxInf=+(gs.economy_inflation_max||d3.max_inflation_ratio||5);
+const maxDL=+(d3.max_deadlock_rate||0.15),maxInf=+(gs.economy_inflation_max||d3.max_inflation_ratio||5),minDf=+(d3.min_deflation_ratio||0.15);
 const nT=Math.max(1,Math.round(+(opts.turns||graph?.turns||30))),nR=Math.max(1,Math.round(+(opts.runs||graph?.runs||200))),seed=Math.round(+(opts.seed??graph?.seed??42));
 const pSp={},pOrd=[];
 for(const p of graph?.pools||[]){const id=str(p.id);if(!id)continue;pSp[id]={initial:num(p.initial)||0,min:num(p.min)??0,max:num(p.max),crit:Boolean(p.critical_for_action)};pOrd.push(id);}
@@ -231,6 +232,7 @@ const rls=[],ws=[];
 if(dlRate>maxDL)rls.push(mkRL("DR-03",`死锁率 ${(dlRate * 100).toFixed(1)}%>${(maxDL * 100).toFixed(0)}%`,r));
 if(maxInfl>maxInf)rls.push(mkRL("DR-03",`滚雪球通胀 ${maxInfl.toFixed(2)}x>${maxInf.toFixed(2)}x`,r));
 if(arb.length)rls.push(mkRL("DR-03",`套利环 ${arb.length} 条(${arb[0].net_multiplier}x)`,r));
+for(const id of pOrd){const q=pSum[id].inflation_ratio,m=`${id} 干涸到初值 ${(q*100).toFixed(1)}%`;if(q!==null&&q<minDf)pSp[id].crit?rls.push(mkRL("DR-03",m,r)):ws.push(m);}
 if(posFb>0&&negFb===0)ws.push("含正反馈但无负反馈阻尼边");
 return{subcommand:"economy-sim",genre:g,...tail(rls,ws),seed,turns:nT,runs:nR,deadlock_rate:dlRate,max_inflation_ratio:rhu(maxInfl,3)||0,arbitrage_loops:arb,feedback_balance:{positive_edges:posFb,negative_edges:negFb},pool_summaries:pSum};
 }
@@ -347,7 +349,7 @@ const sc=num(e.effective_score??e.score),lv=String(e.evidence_level||"E2").toUpp
 if(P2D[pd]&&sc!==null&&sc<qB)for(const fd of P2D[pd])reg(fd,pd,sc,`试玩 ${pd} ${sc}/${qB}${nt ? "(" + nt + ")" : ""}`,st,sc<3?"P0":"P1");
 if(pd==="D3"&&sc!==null&&sc<qB){const vn=Object.entries(ptV?.hit_feel_scorecard?.items||{}).filter(([,v])=>(num(v?.score)||5)<3.5).map(([k,v])=>`${k}=${v.score}`);cross.push(mkX("P1","转交打击感仓：补齐命中四拍（D3）","D3",st,`D3 ${sc}/${qB}${vn.length ? "；" + vn.join(",") : ""}`,"Schell","接入四档顿帧/闪白/震屏与分层音效","轻击1-2f闪白+2-3f顿帧；重击4-6f","game-hit-feel-guide","game-hit-feel-brief -> add -> eval"));}
 else if(pd==="D11A"){const a5=num(e.subanchors?.A5?.effective_score??e.subanchors?.A5?.score);if(a5!==null&&a5<qB)cross.push(mkX("P1","转交UI仓：修复HUD占屏与对比度（D11A·A5）","D11A.A5",st,`A5 ${a5}/${qB}`,"Hodent","校准HUD<=18%、对比度>=4.5:1与安全区","HUD<=18%；字号>=12px；对比度>=4.5:1","game-ui-guide","game-ui-brief -> layout -> add -> eval"));}
-else if((pd==="D2"||pd==="D12")&&sc!==null&&sc<qB)cross.push(mkX(pd==="D12"&&sc<3.5?"P0":"P1",`转交工程仓：修复操控或稳定性（${pd}）`,pd,st,`${pd} ${sc}/${qB}`,"Hodent","复现报错/延迟并按TDD补回归测试与输入缓冲","输入响应<=2帧；报错=0","game-dev-guide","diagnosing-bugs / game-architecture"));
+else if((pd==="D2"||pd==="D12")&&sc!==null&&sc<qB)cross.push(mkX(pd==="D12"&&sc<3.5?"P0":"P1",`转交工程仓：修复操控或稳定性（${pd}）`,pd,st,`${pd} ${sc}/${qB}`,"Hodent","复现报错/延迟并按TDD补回归测试与输入缓冲","输入响应<=2帧；报错=0","game-dev-guide","game-dev-process"));
 }
 const ms=ptM?.summary||{};
 if((num(ms.first_success_p50_s)||0)>hMax)reg("F1","D1",null,`首反馈 ${ms.first_success_p50_s}s`,"confirmed",ms.first_success_p50_s>Math.max(30,hMax*1.5)?"P0":"P1","DR-06");

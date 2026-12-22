@@ -77,6 +77,9 @@ def test_rules_json_weights_and_structure() -> None:
         "game-hit-feel-guide",
         "game-ui-guide",
         "game-playtest-guide",
+        "game-vfx-guide",
+        "game-aesthetics-guide",
+        "game-painterly-chibi-3d-guide",
     }
 
 
@@ -729,6 +732,31 @@ def test_route_subcommand_five_repos() -> None:
 
     r_pt = route_five_repos(keywords=["真人校准", "放行门禁"])
     assert r_pt["primary_repo"] == "game-playtest-guide"
+    assert r_pt["matched"] is True
+
+
+def test_route_covers_art_vfx_and_flags_no_match() -> None:
+    from design_eval.prescribe import route_five_repos
+
+    for sub in ("A1", "A2", "A3", "A6"):
+        assert route_five_repos(dims=[f"D11A.{sub}"])["primary_repo"] == "game-aesthetics-guide"
+    assert route_five_repos(dims=["D11A.A4"])["primary_repo"] == "game-hit-feel-guide"
+    assert route_five_repos(keywords=["特效太花", "糊屏"])["primary_repo"] == "game-vfx-guide"
+    assert route_five_repos(keywords=["画风不统一"])["primary_repo"] == "game-aesthetics-guide"
+    assert route_five_repos(keywords=["绘本 Q 版草海"])["primary_repo"] == "game-painterly-chibi-3d-guide"
+    assert route_five_repos(keywords=["今天天气"])["matched"] is False
+
+
+def test_route_target_skills_belong_to_their_repo() -> None:
+    from design_eval.schema import load_rules_json
+
+    prefixes = {
+        "game-dev-guide": "game-dev-",
+        "game-painterly-chibi-3d-guide": "painterly-chibi-3d-",
+    }
+    for repo, meta in load_rules_json()["five_repo_routing"].items():
+        prefix = prefixes.get(repo, repo[: -len("guide")])
+        assert meta["target_skills"] and all(s.startswith(prefix) for s in meta["target_skills"]), repo
 
 
 def test_cli_all_10_subcommands_support_out_and_self_test(tmp_path: Path) -> None:

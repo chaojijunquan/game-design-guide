@@ -241,6 +241,7 @@ namespace GameDesignGuide
             return MutatePool(pool, Mathf.Max(0f, baseRate + catchup));
         }
 
+        /// <summary>维护费：不够就扣到 0 并返回 true。买东西必须传 required = true，钱不够才会返回 false。</summary>
         public bool ApplyDrain(string poolId, float baseRate, bool required = false)
         {
             if (!_pools.TryGetValue(poolId, out ResourcePool pool)) return false;

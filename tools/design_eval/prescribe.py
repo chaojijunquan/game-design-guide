@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .schema import (
@@ -773,6 +774,11 @@ DESIGN_PLAYBOOK: Dict[str, Dict[str, Any]] = {
 }
 
 
+def _owner_of(code: str, routing: Mapping[str, Any]) -> Optional[str]:
+    """规则 JSON 的 owns_findings 里登记了这个编号的仓（E1–E8、V1–V8、L1–L8、vfx 等）。"""
+    return next((repo for repo, meta in routing.items() if code in {str(x).upper() for x in meta.get("owns_findings") or []}), None)
+
+
 def route_five_repos(
     *,
     dims: Optional[Sequence[str]] = None,
@@ -780,7 +786,7 @@ def route_five_repos(
     keywords: Optional[Sequence[str]] = None,
     rules: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Deterministically route symptoms/dimensions/findings to the 5 orthogonal repositories."""
+    """Deterministically route symptoms/dimensions/findings to the sibling repositories. `matched` is False when nothing hit."""
     r = rules or load_rules_json()
     routing = r.get("five_repo_routing") if isinstance(r.get("five_repo_routing"), Mapping) else {}
 
@@ -798,6 +804,12 @@ def route_five_repos(
         elif d in ("D11A.A5", "A5"):
             scores["game-ui-guide"] += 10
             reasons["game-ui-guide"].append(f"命中界面子锚点 {d}")
+        elif d in ("D11A.A1", "D11A.A2", "D11A.A3", "D11A.A6"):
+            scores["game-aesthetics-guide"] += 10
+            reasons["game-aesthetics-guide"].append(f"命中美术子锚点 {d}")
+        elif d == "D11A.A4":
+            scores["game-hit-feel-guide"] += 10
+            reasons["game-hit-feel-guide"].append(f"命中动效子锚点 {d}")
         elif d in ("D2", "D12"):
             scores["game-dev-guide"] += 10
             reasons["game-dev-guide"].append(f"命中工程/输入稳定维度 {d}")
@@ -807,6 +819,9 @@ def route_five_repos(
         elif d in PLAYTEST_TO_DESIGN or d in ALL_DIMS:
             scores["game-design-guide"] += 10
             reasons["game-design-guide"].append(f"命中好玩度/系统设计维度 {d}")
+        elif owner := _owner_of(d, routing):
+            scores[owner] += 10
+            reasons[owner].append(f"命中该仓登记的发现 {d}")
 
     if ftype == "P0":
         scores["game-design-guide"] += 8
@@ -814,6 +829,9 @@ def route_five_repos(
     elif ftype == "B":
         scores["game-dev-guide"] += 8
         reasons["game-dev-guide"].append("B 类功能/崩溃缺陷归属工程排障")
+    elif owner := _owner_of(ftype, routing):
+        scores[owner] += 8
+        reasons[owner].append(f"命中该仓登记的发现 {ftype}")
 
     if kw_blob:
         for repo, meta in routing.items():
@@ -839,6 +857,7 @@ def route_five_repos(
 
     return {
         "subcommand": "route",
+        "matched": ranked[0][1] > 0,
         "primary_repo": primary_repo,
         "primary": _repo_entry(primary_repo),
         "secondary_repos": [_repo_entry(sr) for sr in secondary],
@@ -855,8 +874,10 @@ def _extract_findings(findings: Any) -> List[Mapping[str, Any]]:
         raw = findings["items"]
     elif isinstance(findings, list):
         raw = findings
-    else:
+    elif findings is None:
         return []
+    else:
+        raise ValueError("发现台账里没有 items 列表，没有被读到；形状见 game-playtest-run 的 templates/findings.example.json")
     out: List[Mapping[str, Any]] = []
     for f in raw:
         if not isinstance(f, Mapping):
@@ -865,6 +886,131 @@ def _extract_findings(findings: Any) -> List[Mapping[str, Any]]:
             continue
         out.append(f)
     return out
+
+
+# 内置施工步骤、护栏与实验是按实时动作写的，只给这些品类用
+REALTIME_GENRES = ("action", "shooter", "platformer", "survival-crafting", "pvp-party")
+
+# 不归玩法设计的 P0：按试玩维度转给对应仓
+P0_ROUTES: Dict[str, Tuple[str, str]] = {
+    "D2": ("game-dev-guide", "game-dev-process"),
+    "D12": ("game-dev-guide", "game-dev-process"),
+    "D3": ("game-hit-feel-guide", "game-hit-feel-brief"),
+    "D11A": ("game-aesthetics-guide", "game-aesthetics-eval"),
+    "D11A.A4": ("game-hit-feel-guide", "game-hit-feel-brief"),
+    "D11A.A5": ("game-ui-guide", "game-ui-eval"),
+}
+
+# F2、F6 的起步带、通过线与指标默认按实时战斗写（前摇、走位）；其余品类用这里的说法
+NON_REALTIME_TARGETS: Dict[str, Tuple[str, str, str]] = {
+    "F2": (
+        "30s 窗口未组块概念 <= 3；单步说明 <= 45 字（边玩边看 <= 90 字）",
+        "30s 未组块概念 <= 3，且没有超字数的说明",
+        "30s 窗口未组块概念数与单步说明字数",
+    ),
+    "F6": (
+        "前 5 分钟新变奏间隔 <= 60s；纯重复段 < 60s；核心行为模型 >= 3 类",
+        "无 >=60s 纯重复段，玩家主动换过 >=2 次做法",
+        "最大纯重复段时长与做法切换次数",
+    ),
+}
+
+
+def _genre_targets(fdim: str, pb: Mapping[str, Any], gs: Mapping[str, Any], genre: str) -> Tuple[str, str, str]:
+    """(数值起步带, 通过线, 指标)：阈值从规则 JSON 的品类参数取，不抄死动作品类的数。"""
+    hook = float(gs.get("hook_max_s", 15.0))
+    lo, hi = (float(x) * 100 for x in (gs.get("relief_ratio_band") or (0.15, 0.25)))
+    pressure = float(gs.get("max_continuous_high_pressure_s", 120.0))
+    keystone = float(gs.get("keystone_ratio_min", 0.35)) * 100
+    elegance = float(gs.get("elegance_ratio_min", 1.5))
+    inflation = float(gs.get("economy_inflation_max", 5.0))
+    cadence = gs.get("choice_cadence_s") or (10, 20)
+    band, passed, metric = pb["numeric_band"], pb["experiment"]["pass_threshold"], pb["experiment"]["metric"]
+    if genre not in REALTIME_GENRES:
+        band, passed, metric = NON_REALTIME_TARGETS.get(fdim, (band, passed, metric))
+    if fdim == "F1":
+        band = f"首正反馈耗时 P50 <= {hook:g}s；原子循环单拍 2-5s"
+        passed = f"first_success_p50_s <= {hook:g}s 且零迷路卡死"
+    elif fdim == "F3":
+        band = f"MDA 主副靶心 <= 3 项；MDA 冲突数 = 0；规则优雅度 >= {elegance:g}"
+    elif fdim == "F4":
+        band = f"单一策略占比 <= 65%（红线 <= 80%）；香农归一化熵 >= 0.70；决策节奏 {cadence[0]:g}-{cadence[1]:g}s/次"
+    elif fdim == "F5":
+        band = f"喘息谷占比 {lo:.0f}-{hi:.0f}%；连续高压 <= {pressure:g}s；空等 < 10%；单次调参步长 10-15%"
+        passed = f"relief_ratio 在 {lo:.0f}-{hi:.0f}%，连续高压 <= {pressure:g}s，空等 < 10%，单一死因 < 50%"
+    elif fdim == "F7":
+        band = f"Keystone 质变占比 >= {keystone:.0f}%；纯数值填充 <= 40%；协同连通度 >= 70%"
+        passed = f"keystone_ratio >= {keystone:.0f}%，synergy_connectivity >= 0.70，>=2 套流派可通关"
+    elif fdim == "F8":
+        band = f"经济死锁率 <= 5%（红线 <= 15%）；终局通胀比 <= {inflation:g}x；套利环 = 0；主动重开 >= 2/3"
+        passed = f"deadlock_rate < 10%，inflation <= {inflation:g}x，0 套利环，>=2/3 真人主动重开"
+    return band, passed, metric
+
+
+def _genre_plan(pb: Mapping[str, Any], genre: str, changes: List[str], band: str, passed: str, metric: str) -> Dict[str, Any]:
+    """方向、步骤、护栏与灰盒实验。非实时动作品类没有内置步骤，由该品类的改法拼出来，不套射击波次方案。"""
+    if genre in REALTIME_GENRES:
+        return {
+            "strategic_direction": pb["strategic_direction"],
+            "implementation_steps": [dict(s) for s in pb["implementation_steps"]],
+            "side_effect_guardrails": list(pb["guardrails"]),
+            "minimal_greybox_experiment": {**pb["experiment"], "pass_threshold": passed},
+        }
+    layers = [s["layer"] for s in pb["implementation_steps"]]
+    details = [
+        f"先把这条改法做成可开关的灰盒版本：{changes[0]}",
+        f"开关对比有效后落进规则与数据表：{changes[1] if len(changes) > 1 else changes[0]}",
+        f"数值从起步带开始调，一次只动一个量：{band}",
+        "给改动补一个玩家看得见或听得见的结果提示，再按灰盒实验的通过线复测。",
+    ]
+    return {
+        "strategic_direction": f"{pb['title']}。{genre} 品类没有内置施工步骤，下面由该品类的改法拼出，施工前按项目细化。",
+        "implementation_steps": [
+            {"step": i, "layer": layer, "detail": detail} for i, (layer, detail) in enumerate(zip(layers, details), start=1)
+        ],
+        "side_effect_guardrails": ["一次只改 1–2 个关键杠杆（步长 10–20%）", "保护已验证的 L 亮点，改完用同口径复测，防止改 A 坏 B"],
+        "minimal_greybox_experiment": {
+            "duration_min": pb["experiment"]["duration_min"],
+            "setup": f"灰盒里只开关这一条改法：{changes[0]}",
+            "action": "开关前后各跑 5 局或 5 段同口径试玩，记录下列指标",
+            "metric": metric,
+            "pass_threshold": passed,
+        },
+    }
+
+
+def _handoff_card(fid: str, title: str, reason: str, dims: List[str], repo: str, skill: str, status: str, rules: Mapping[str, Any]) -> Dict[str, Any]:
+    """P0 不对应任何玩法维时的转派卡：只写交给谁，不编施工方案。"""
+    return {
+        "id": "",
+        "priority": "P0",
+        "iteration_wave": WAVE_1,
+        "title": f"转派 P0：{title or fid}（{skill}）",
+        "source_dims": dims,
+        "design_dims": [],
+        "redlines": [],
+        "evidence_status": status,
+        "strategic_direction": f"这条 P0 不是玩法规则问题，交给 `{skill}` 定方案；修好前不做玩法调参。",
+        "implementation_steps": [
+            {"step": 1, "layer": "复现", "detail": "按发现里的证据引用复现一次，锁定版本、分辨率与操作步骤。"},
+            {"step": 2, "layer": "转派", "detail": f"把发现原文、证据引用和复现步骤交给 `{skill}`。"},
+            {"step": 3, "layer": "修复", "detail": "由接手技能给出改法和验收线并施工。"},
+            {"step": 4, "layer": "复测", "detail": "用 game-playtest-run 同口径复测，确认该 P0 关闭且没有新增 P0。"},
+        ],
+        "root_cause": f"发现 {fid}（P0）：{title}" + (f"（{reason}）" if reason else ""),
+        "theory_lenses": _lens_objs([("Hodent", "先排除可用性与技术缺陷，再谈玩法调优")], rules),
+        "mechanism_changes": [f"由 `{skill}` 给出，本卡不代写"],
+        "numeric_starting_band": "以接手技能的验收线为准",
+        "side_effect_guardrails": ["修复期间不同时改玩法数值，避免混淆归因"],
+        "minimal_greybox_experiment": {
+            "duration_min": 30,
+            "setup": "修复前后的同一版本与同一操作步骤",
+            "action": "各复现 3 次",
+            "metric": f"发现 {fid} 是否还能复现",
+            "pass_threshold": "3 次都不再复现，且没有新增 P0",
+        },
+        "five_repo_route": {"repo": repo, "target_skill": skill, "handoff_note": "P0 转派，修好后回试玩仓复测。"},
+    }
 
 
 def _lens_objs(lens_pairs: Sequence[Tuple[str, str]], rules: Mapping[str, Any]) -> List[Dict[str, str]]:
@@ -1221,7 +1367,7 @@ def build_prescriptions(
             if tok:
                 na_playtest_dims.add(tok)
         pt_w = playtest_scores.get("weighted") if isinstance(playtest_scores.get("weighted"), Mapping) else {}
-        for x in (pt_w.get("not_applicable_dims") or []):
+        for x in [*(pt_w.get("not_applicable_dims") or []), *(pt_w.get("not_applicable") or [])]:
             tok = str(x or "").strip().upper()
             if tok:
                 na_playtest_dims.add(tok)
@@ -1232,6 +1378,12 @@ def build_prescriptions(
         for pd in na_playtest_dims:
             for fd in PLAYTEST_TO_DESIGN.get(pd, ()):
                 na_design_dims.add(fd)
+    # 品类默认不适用的维（如纯叙事的 F7/F8）：没有设计评分实测时不开卡
+    measured = (effective_design_score or {}).get("dimensions") if isinstance(effective_design_score, Mapping) else None
+    for fd in genre_spec.get("default_not_applicable") or []:
+        entry = measured.get(fd) if isinstance(measured, Mapping) else None
+        if not (isinstance(entry, Mapping) and as_float(entry.get("effective_score")) is not None):
+            na_design_dims.add(fd)
 
     intent_anchor = _extract_intent_anchor(playtest_brief=playtest_brief, design_brief=design_brief)
     syndromes = diagnose_syndromes(
@@ -1510,7 +1662,7 @@ def build_prescriptions(
                         {
                             "step": 1,
                             "layer": "灰盒机制开关 / 原型层",
-                            "detail": "按 `diagnosing-bugs` 锁定最小复现脚本（输入响应、帧时间 P95 或冻帧场景）并写出先红后绿回归用例。",
+                            "detail": "按 `game-dev-process` 的先复现再修流程锁定最小复现脚本（输入响应、帧时间 P95 或冻帧场景）并写出先红后绿回归用例。",
                         },
                         {
                             "step": 2,
@@ -1548,7 +1700,7 @@ def build_prescriptions(
                     },
                     "five_repo_route": {
                         "repo": "game-dev-guide",
-                        "target_skill": "diagnosing-bugs / game-architecture",
+                        "target_skill": "game-dev-process",
                         "handoff_note": "属于工程稳定性与输入管线领域，分流至 game-dev-guide。",
                     },
                 }
@@ -1653,7 +1805,19 @@ def build_prescriptions(
         if hs_p is not None and hs_p > 300.0:
             dr07_evidences.append(f"顿帧负载 P95={hs_p:g}ms/s > 300ms/s")
 
-    # 4. Enrich from active P0 / P1 findings
+    # 4. Enrich from active P0 / P1 findings; P0s that map to no design dim are handed off, never dropped
+    unrouted: List[Dict[str, Any]] = []
+
+    def _hand_off(fid: str, title: str, reason: str, dims: List[str], status: str, skill: Optional[str] = None) -> None:
+        repo, target = next(
+            (P0_ROUTES[k] for d in dims for k in (d, d.partition(".")[0]) if k in P0_ROUTES),
+            ("game-design-guide", "game-design-review"),
+        )
+        if skill:
+            repo, target = next((v for v in P0_ROUTES.values() if skill.startswith(v[0][: -len("-guide")])), (repo, target))
+        unrouted.append({"id": fid, "title": title, "dimensions": dims, "repo": repo, "target_skill": target})
+        cross_repo_items.append(_handoff_card(fid, title, reason, dims, repo, target, status, r))
+
     for f in active_findings:
         ftype = str(f.get("type") or "").upper()
         if ftype not in ("P0", "P1"):
@@ -1676,6 +1840,15 @@ def build_prescriptions(
                         evidence_status=ev_st,
                         priority=ftype,
                     )
+        if ftype == "P0" and not any(fd not in na_design_dims for pd in fdims for fd in PLAYTEST_TO_DESIGN.get(pd, ())):
+            _hand_off(fid, ftitle, freason, fdims, ev_st)
+    for d in (playtest_video or {}).get("findings_drafts") or []:
+        if isinstance(d, Mapping) and d.get("blocking"):
+            dims = [x for x in re.split(r"[/,\s]+", str(d.get("dimension") or "").upper()) if x]
+            _hand_off(
+                str(d.get("code") or "VIDEO"), str(d.get("title") or ""), str(d.get("evidence_ref") or ""), dims, "confirmed",
+                str(d.get("remediation_bridge") or ""),
+            )
 
     # 5. Materialize design prescriptions in priority order
     prescriptions: List[Dict[str, Any]] = []
@@ -1697,6 +1870,8 @@ def build_prescriptions(
         ev_set = info["evidence_statuses"]
         ev_status = "confirmed" if "confirmed" in ev_set else ("assumed" if "assumed" in ev_set else "unknown")
         changes = list(pb["changes"].get(g) or pb["changes"]["action"])
+        band, passed, metric = _genre_targets(fdim, pb, genre_spec, g)
+        plan = _genre_plan(pb, g, changes, band, passed, metric)
         target_skill = DESIGN_SKILL_ROUTES.get(fdim, "game-design-review")
         prescriptions.append(
             {
@@ -1706,16 +1881,17 @@ def build_prescriptions(
                 "title": f"[{fdim}] {pb['title']}",
                 "source_dims": info["source_dims"],
                 "design_dims": [fdim],
-                "redlines": list(dict.fromkeys(info["redlines"] or pb["redlines"])),
+                "redlines": list(dict.fromkeys(info["redlines"])),
+                "related_redlines": list(pb["redlines"]),
                 "evidence_status": ev_status,
-                "strategic_direction": pb["strategic_direction"],
-                "implementation_steps": [dict(s) for s in pb["implementation_steps"]],
+                "strategic_direction": plan["strategic_direction"],
+                "implementation_steps": plan["implementation_steps"],
                 "root_cause": "；".join(info["evidences"]),
                 "theory_lenses": _lens_objs(pb["lenses"], r),
                 "mechanism_changes": changes,
-                "numeric_starting_band": pb["numeric_band"],
-                "side_effect_guardrails": list(pb["guardrails"]),
-                "minimal_greybox_experiment": dict(pb["experiment"]),
+                "numeric_starting_band": band,
+                "side_effect_guardrails": plan["side_effect_guardrails"],
+                "minimal_greybox_experiment": plan["minimal_greybox_experiment"],
                 "five_repo_route": {
                     "repo": "game-design-guide",
                     "target_skill": target_skill,
@@ -1835,6 +2011,7 @@ def build_prescriptions(
         "prescription_count": len(prescriptions),
         "five_repo_summary": route_counts,
         "prescriptions": prescriptions,
+        "unrouted_findings": unrouted,
         "keep_highlights": keep_highlights,
         "honest_note": "处方按经典设计理论透镜与试玩证据自动生成；实施任何大改前须先完成 30-60 分钟最小灰盒验证实验，并回传 game-playtest-guide 复测闭环。",
     }
@@ -1853,7 +2030,7 @@ def render_advice_markdown(doc: Mapping[str, Any]) -> str:
         "# 游戏设计诊断与改造处方",
         "",
         f"- **品类**：`{doc.get('genre')}` | **质量基准线**：`{doc.get('quality_bar')}` | **处方总数**：`{len(items)}` | **联合症候群**：`{len(syndromes)}`",
-        f"- **五仓正交分流汇总**：{', '.join(f'`{k}` × {v}' for k, v in (doc.get('five_repo_summary') or {}).items()) or '无'}",
+        f"- **姊妹仓正交分流汇总**：{', '.join(f'`{k}` × {v}' for k, v in (doc.get('five_repo_summary') or {}).items()) or '无'}",
         "",
     ]
 
@@ -1934,7 +2111,8 @@ def render_advice_markdown(doc: Mapping[str, Any]) -> str:
                 f"- **迭代波次**：`{it.get('iteration_wave', WAVE_2)}`",
                 f"- **改进大方向**：{it.get('strategic_direction', '')}",
                 f"- **根因与证据（`{it.get('evidence_status')}`）**：{it.get('root_cause')}",
-                f"- **命中红线**：{', '.join(it.get('redlines') or []) or '无'}",
+                f"- **命中红线**：{', '.join(it.get('redlines') or []) or '无'}"
+                + (f"（改动时顺带核对：{', '.join(it['related_redlines'])}）" if it.get("related_redlines") and not it.get("redlines") else ""),
                 "- **理论透镜引证**：",
             ]
         )
@@ -1957,7 +2135,7 @@ def render_advice_markdown(doc: Mapping[str, Any]) -> str:
             f"- **最小灰盒验证实验（{exp.get('duration_min', 30)} 分钟）**："
             f"搭建={exp.get('setup')}；执行={exp.get('action')}；指标={exp.get('metric')}；通过线={exp.get('pass_threshold')}"
         )
-        lines.append(f"- **五仓分流**：`{rt.get('repo')}` -> `{rt.get('target_skill')}`（{rt.get('handoff_note')}）")
+        lines.append(f"- **姊妹仓分流**：`{rt.get('repo')}` -> `{rt.get('target_skill')}`（{rt.get('handoff_note')}）")
         lines.append("")
 
     keeps = doc.get("keep_highlights") or []
@@ -1973,7 +2151,7 @@ def render_advice_markdown(doc: Mapping[str, Any]) -> str:
         [
             "## 6. 闭环复测验收线（防「改 A 坏 B」）",
             "",
-            "- 每完成一个波次的灰盒验证并合入新构建后，必须回到 `game-playtest-guide` 使用**同口径脚本与四画像**复测并生成轮次对比报告：",
+            "- 每完成一个波次的灰盒验证并合入新构建后，必须回到 `game-playtest-guide` 使用**同口径脚本与四画像**复测并生成轮次对比报告（`playtest_eval_cli.py` 在 `game-playtest-eval` 技能的 `scripts/` 里）：",
             "  ```bash",
             "  python -B playtest_eval_cli.py report r2/metrics.json r2/primary.json r2/merged.json r2/gate-internal.json --previous-merged r1/merged.json --findings r2/findings.json --video r2/video-score.json --out r2/report.md",
             "  ```",

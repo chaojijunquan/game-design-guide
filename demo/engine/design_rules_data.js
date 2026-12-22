@@ -146,7 +146,8 @@
       "warn_share": 0.65,
       "block_share": 0.8,
       "min_normalized_entropy": 0.7,
-      "description": "单一选项使用率超过 80% 或存在严格劣势选项，导致玩家无需思考即可固定解法。"
+      "block_normalized_entropy": 0.5,
+      "description": "单一选项使用率超过 80%、归一化熵低于 0.50 或存在严格劣势选项，导致玩家无需思考即可固定解法。"
     },
     "DR-03": {
       "title": "经济死锁或滚雪球失控",
@@ -158,7 +159,7 @@
       "max_deadlock_rate": 0.15,
       "max_inflation_ratio": 5.0,
       "min_deflation_ratio": 0.15,
-      "description": "蒙特卡洛经济模拟出现高死锁率、无限套利环或无负反馈阻尼的指数滚雪球失控。"
+      "description": "蒙特卡洛经济模拟出现高死锁率、无限套利环、无负反馈阻尼的指数滚雪球，或关键资源池干涸到初值 15% 以下。"
     },
     "DR-04": {
       "title": "认知过载文字墙",
@@ -169,6 +170,7 @@
       ],
       "max_unchunked_concepts_30s": 3,
       "max_tutorial_words_per_step": 45,
+      "max_interactive_words_per_step": 90,
       "description": "30 秒窗口内灌输超过 3 个未组块新概念，或用文字墙替代做中学交互教学。"
     },
     "DR-05": {
@@ -344,7 +346,41 @@
     "coop": "pvp-party",
     "battle-royale": "pvp-party",
     "sports": "pvp-party",
-    "racing": "pvp-party"
+    "racing": "pvp-party",
+    "strategy": "management",
+    "rts": "management",
+    "4x": "management",
+    "clicker": "management",
+    "farming": "management",
+    "trivia": "puzzle",
+    "word": "puzzle",
+    "endless-runner": "platformer",
+    "roguelike-deckbuilder": "card-rpg",
+    "动作": "action",
+    "肉鸽": "action",
+    "平台跳跃": "platformer",
+    "银河城": "platformer",
+    "射击": "shooter",
+    "卡牌": "card-rpg",
+    "回合制": "card-rpg",
+    "战棋": "card-rpg",
+    "塔防": "tower-defense",
+    "自走棋": "tower-defense",
+    "模拟经营": "management",
+    "经营": "management",
+    "策略": "management",
+    "生存建造": "survival-crafting",
+    "生存": "survival-crafting",
+    "沙盒": "survival-crafting",
+    "解谜": "puzzle",
+    "益智": "puzzle",
+    "消除": "puzzle",
+    "叙事": "narrative",
+    "剧情": "narrative",
+    "视觉小说": "narrative",
+    "多人对战": "pvp-party",
+    "派对": "pvp-party",
+    "格斗": "pvp-party"
   },
   "genres": {
     "action": {
@@ -1224,8 +1260,8 @@
         "异常"
       ],
       "target_skills": [
-        "diagnosing-bugs",
-        "game-architecture"
+        "game-dev-process",
+        "game-dev-principles"
       ],
       "boundary": "负责技术稳定性、输入管线与工程代码质量；不替代玩法设计评审。"
     },
@@ -1242,7 +1278,9 @@
         "E3",
         "E4",
         "E5",
-        "E7"
+        "E6",
+        "E7",
+        "E8"
       ],
       "keywords": [
         "打击感",
@@ -1254,7 +1292,10 @@
         "没重量",
         "音画同步",
         "命中反馈",
-        "hitstop"
+        "hitstop",
+        "频闪",
+        "闪光",
+        "光敏"
       ],
       "target_skills": [
         "game-hit-feel-brief",
@@ -1327,6 +1368,104 @@
         "game-playtest-gate"
       ],
       "boundary": "负责客观取证、打分复评与发布放行；所有设计改动必须交回本仓做同口径复测闭环。"
+    },
+    "game-vfx-guide": {
+      "role": "three.js 3D 特效（方案、接入、性能预算、录屏取证）",
+      "owns_playtest_dims": [],
+      "owns_design_dims": [],
+      "owns_findings": [
+        "vfx",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8"
+      ],
+      "keywords": [
+        "特效",
+        "粒子",
+        "刀光",
+        "拖尾",
+        "bloom",
+        "overdraw",
+        "tsl",
+        "糊屏",
+        "光污染"
+      ],
+      "target_skills": [
+        "game-vfx-brief",
+        "game-vfx-add",
+        "game-vfx-budget",
+        "game-vfx-eval"
+      ],
+      "boundary": "负责 3D 特效的样子、接入与预算；顿帧震屏归打击感仓，2D 像素刀光归 game-action-*。"
+    },
+    "game-aesthetics-guide": {
+      "role": "审美方向、诊断、对比与改法（L1–L8、一票否决、盲评）",
+      "owns_playtest_dims": [
+        "D11A.A1",
+        "D11A.A2",
+        "D11A.A3",
+        "D11A.A6"
+      ],
+      "owns_design_dims": [],
+      "owns_findings": [
+        "art",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7",
+        "L8"
+      ],
+      "keywords": [
+        "画风",
+        "审美",
+        "美术",
+        "质感",
+        "高级感",
+        "配色",
+        "构图",
+        "难看",
+        "太土",
+        "风格统一",
+        "风格不统一"
+      ],
+      "target_skills": [
+        "game-aesthetics-brief",
+        "game-aesthetics-eval",
+        "game-aesthetics-compare",
+        "game-aesthetics-fix",
+        "game-aesthetics-verdict"
+      ],
+      "boundary": "负责画面好不好看、差在哪、怎么改；界面实测归界面仓，玩法处方归本仓。该仓暂未公开，未安装时先回试玩仓的美术先行闸门。"
+    },
+    "game-painterly-chibi-3d-guide": {
+      "role": "3D 绘本手绘 Q 版画风（草海、哑光材质、战术弧线、移轴 HUD）",
+      "owns_playtest_dims": [],
+      "owns_design_dims": [],
+      "owns_findings": [
+        "painterly",
+        "P1-style"
+      ],
+      "keywords": [
+        "绘本",
+        "手绘 q 版",
+        "草海",
+        "无描边",
+        "移轴"
+      ],
+      "target_skills": [
+        "painterly-chibi-3d-brief",
+        "painterly-chibi-3d-add",
+        "painterly-chibi-3d-eval"
+      ],
+      "boundary": "只管这一种画风的规格、渲染与验收；别的画风归审美仓，通用 3D 特效归特效仓。"
     }
   },
   "theory_lenses": {

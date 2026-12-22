@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from .balance_curve import _pick
 from .schema import (
     as_float,
     load_rules_json,
@@ -12,6 +13,9 @@ from .schema import (
     normalize_genre,
     round_half_up,
 )
+
+
+POLARITIES: Dict[str, str] = {"positive": "positive", "negative": "negative"}
 
 
 def _percentile(sorted_vals: List[float], q: float) -> float:
@@ -93,6 +97,8 @@ def simulate_economy(
         )
     )
 
+    min_deflation = float(thresholds.get("min_deflation_ratio", dr03.get("min_deflation_ratio", 0.15)))
+
     n_turns = max(1, int(turns if turns is not None else (graph.get("turns") or 30)))
     n_runs = max(1, int(runs if runs is not None else (graph.get("runs") or 100)))
     sim_seed = int(seed if seed is not None else (graph.get("seed") or 42))
@@ -117,6 +123,34 @@ def simulate_economy(
             "max": None if p_max is None else float(p_max),
             "critical_for_action": bool(p.get("critical_for_action", False)),
         }
+
+    # 引用写错时资源不会进账，结果看着正常：直接报错，不往下算
+    flow_ids = {str(n.get("id") or "") for n in sources + drains}
+    bad_refs = [
+        f"{kind}[{i}].{field}={str(row.get(field) or '')!r}"
+        for kind, rows, field, known in (
+            ("sources", sources, "to", pool_specs),
+            ("drains", drains, "from", pool_specs),
+            ("converters", converters, "from", pool_specs),
+            ("converters", converters, "to", pool_specs),
+            ("feedback_edges", feedback_edges, "source_pool", pool_specs),
+            ("feedback_edges", feedback_edges, "target_node", flow_ids),
+        )
+        for i, row in enumerate(rows)
+        if str(row.get(field) or "").strip() not in known
+    ]
+    if bad_refs:
+        raise ValueError(
+            f"经济图引用了不存在的节点：{'；'.join(bad_refs)}。target_node 可用 {' / '.join(sorted(flow_ids))}；其余可用 {' / '.join(pool_specs)}"
+        )
+    for i, fb in enumerate(feedback_edges):
+        _pick(fb.get("polarity"), "negative", POLARITIES, f"feedback_edges[{i}].polarity")
+    idle = [
+        f"{kind}[{i}]"
+        for kind, rows, fields in (("sources", sources, ("rate",)), ("drains", drains, ("rate",)), ("converters", converters, ("cost", "output")))
+        for i, row in enumerate(rows)
+        if any(as_float(row.get(f)) is None for f in fields)
+    ]
 
     # Index feedback edges by target_node
     fb_by_target: Dict[str, List[Mapping[str, Any]]] = {}
@@ -295,11 +329,29 @@ def simulate_economy(
                 r,
             )
         )
+    for pid, spec in pool_specs.items():
+        end_ratio = pool_summaries[pid]["inflation_ratio"]
+        final_v = pool_summaries[pid]["final_p50"]
+        if end_ratio is None:
+            if final_v > 0.0:
+                warnings.append(f"资源池 {pid} 初值为 0，算不出通胀比（期末 P50={final_v:g}）；要检查通胀就给一个非零初值。")
+        elif end_ratio < min_deflation:
+            msg = f"资源池 {pid} 期末只剩初值的 {end_ratio * 100:.1f}%（< {min_deflation * 100:.0f}%），经济干涸。"
+            if spec["critical_for_action"]:
+                redlines.append(make_redline("DR-03", msg, r))
+            else:
+                warnings.append(msg)
     if positive_fb_count > 0 and negative_fb_count == 0:
         warnings.append("经济图包含正反馈回路但没有任何负反馈阻尼边，中后期存在滚雪球失控风险。")
 
+    if idle:
+        warnings.append(f"{'、'.join(idle)} 没写 rate（或 cost / output），按 0 算，没有参与模拟。")
+
     blocking = [x for x in redlines if x.get("blocking")]
     status = "fail" if blocking else ("warning" if (redlines or warnings) else "pass")
+    if not pool_specs or len(idle) == len(sources) + len(drains) + len(converters):
+        status = "untested"
+        warnings.append("没有资源池或没有任何流入流出，什么都没模拟。")
 
     return {
         "subcommand": "economy-sim",

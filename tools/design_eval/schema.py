@@ -10,6 +10,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
 import re
+import sys
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 PathLike = Union[str, Path]
@@ -122,6 +123,40 @@ GENRE_ALIASES: Dict[str, str] = {
     "battle-royale": "pvp-party",
     "sports": "pvp-party",
     "racing": "pvp-party",
+    "strategy": "management",
+    "rts": "management",
+    "4x": "management",
+    "clicker": "management",
+    "farming": "management",
+    "trivia": "puzzle",
+    "word": "puzzle",
+    "endless-runner": "platformer",
+    "roguelike-deckbuilder": "card-rpg",
+    "动作": "action",
+    "肉鸽": "action",
+    "平台跳跃": "platformer",
+    "银河城": "platformer",
+    "射击": "shooter",
+    "卡牌": "card-rpg",
+    "回合制": "card-rpg",
+    "战棋": "card-rpg",
+    "塔防": "tower-defense",
+    "自走棋": "tower-defense",
+    "模拟经营": "management",
+    "经营": "management",
+    "策略": "management",
+    "生存建造": "survival-crafting",
+    "生存": "survival-crafting",
+    "沙盒": "survival-crafting",
+    "解谜": "puzzle",
+    "益智": "puzzle",
+    "消除": "puzzle",
+    "叙事": "narrative",
+    "剧情": "narrative",
+    "视觉小说": "narrative",
+    "多人对战": "pvp-party",
+    "派对": "pvp-party",
+    "格斗": "pvp-party",
 }
 
 MDA_AESTHETICS: Tuple[str, ...] = (
@@ -244,6 +279,8 @@ def _parse_scalar(raw: str) -> Any:
             return json.loads(text)
         except json.JSONDecodeError:
             pass
+    if text[0] in "[{\"'":
+        raise ValueError(f"看不懂的值（没写完，或 {{}}、[] 里不是合法 JSON）：{text[:60]!r}")
     try:
         return int(text)
     except ValueError:
@@ -307,6 +344,8 @@ def _parse_simple_yaml(text: str) -> Any:
                         items.append(val)
                     else:
                         items.append(None)
+                elif rest[0] not in "[{\"'" and re.search(r":(\s|$)", rest):
+                    raise ValueError(f"列表里的对象请写成 {{...}}：{rest[:60]!r}")
                 else:
                     items.append(_parse_scalar(rest))
             return items, index
@@ -331,20 +370,30 @@ def _parse_simple_yaml(text: str) -> Any:
                 mapping[key] = None
         return mapping, index
 
-    parsed, _ = parse_block(0, tokens[0][0])
+    parsed, used = parse_block(0, tokens[0][0])
+    if used < len(tokens):
+        raise ValueError(f"YAML 只解析到第 {used}/{len(tokens)} 行，停在：{tokens[used][1]!r}")
     return parsed
+
+
+def _reject_constant(name: str) -> Any:
+    raise ValueError(f"{name} 不是合法的 JSON 数值")
 
 
 def load_json_or_yaml(path: PathLike) -> Any:
     """Load a JSON or JSON-compatible/simple YAML file using pure stdlib."""
     p = Path(path)
-    raw = p.read_text(encoding="utf-8")
-    if not raw.strip():
-        return {}
     try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return _parse_simple_yaml(raw)
+        raw = p.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{p} 不是 UTF-8 编码，请另存为 UTF-8：{exc}") from exc
+    if not raw.strip():
+        raise ValueError(f"输入文件是空的：{p}")
+    is_json = p.suffix.lower() == ".json" or raw.lstrip()[:1] in ("{", "[")
+    try:
+        return json.loads(raw, parse_constant=_reject_constant) if is_json else _parse_simple_yaml(raw)
+    except ValueError as exc:
+        raise ValueError(f"{p} 解析失败：{exc}") from exc
 
 
 def load_config(path: PathLike, _seen: Optional[Set[Path]] = None) -> Dict[str, Any]:
@@ -392,6 +441,9 @@ def list_genres() -> List[str]:
     return list(GENRES)
 
 
+_WARNED_GENRES: Set[str] = set()
+
+
 def normalize_genre(genre: Optional[str]) -> str:
     """Normalize a genre or alias into one of the 10 supported canonical baselines."""
     raw = str(genre or "action").strip().lower()
@@ -400,4 +452,7 @@ def normalize_genre(genre: Optional[str]) -> str:
         return slug
     if slug in GENRE_ALIASES:
         return GENRE_ALIASES[slug]
+    if raw not in _WARNED_GENRES:
+        _WARNED_GENRES.add(raw)
+        sys.stderr.write(f"warning: 不认识的品类 {genre!r}，按 action 的阈值处理；可选：{' / '.join(GENRES)}\n")
     return "action"

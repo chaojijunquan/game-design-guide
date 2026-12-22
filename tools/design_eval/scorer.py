@@ -160,7 +160,7 @@ def synthesize_evidence_from_playtest(
         enemy_types: Optional[int] = len(enemy_raw)
     else:
         ef = as_float(enemy_raw)
-        enemy_types = int(ef) if ef is not None else None
+        enemy_types = int(ef) if ef else None  # 0 = 局记录没写敌种，不是「没有敌人」
 
     build_counts_raw = _get_metric("build_counts")
     build_total = 0
@@ -360,15 +360,16 @@ def synthesize_evidence_from_playtest(
     if first_s is not None:
         f1_refs.append("metrics:first_success_p50_s")
         f1_notes.append(f"遥测首正反馈 P50={first_s}s")
-        metric_f1 = 4.2 if first_s <= 15.0 else (3.0 if first_s <= 30.0 else 2.2)
+        slow_s = max(30.0, hook_max_s * 1.5)
+        metric_f1 = 4.2 if first_s <= hook_max_s else (3.0 if first_s <= slow_s else 2.2)
         if f1_sc is None:
             f1_sc = metric_f1
-        elif first_s > 30.0:
+        elif first_s > slow_s:
             f1_sc = min(f1_sc, 2.8)
-            f1_notes.append("首反馈 >30s 触发诚实上限 2.8")
-        elif first_s > 15.0:
+            f1_notes.append(f"首反馈 >{slow_s:g}s 触发诚实上限 2.8")
+        elif first_s > hook_max_s:
             f1_sc = min(f1_sc, 3.5)
-            f1_notes.append("首反馈 >15s 触发 DR-06 与诚实上限 3.5")
+            f1_notes.append(f"首反馈 >{hook_max_s:g}s 触发 DR-06 与诚实上限 3.5")
     _emit("F1", f1_sc, [d1_lv], f1_refs, f1_notes, has_metrics=(first_s is not None))
 
     # F2: D1 + D4 / unfair_death_ratio

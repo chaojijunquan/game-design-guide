@@ -50,6 +50,13 @@ def _load_opt(path: Optional[str], *, is_config: bool = False) -> Optional[Any]:
     return load_config(path) if is_config else load_json_or_yaml(path)
 
 
+def _load_spec(path: str) -> Any:
+    doc = load_json_or_yaml(path)
+    if not isinstance(doc, dict):
+        raise ValueError(f"{path} 最外层要是一个对象 {{...}}，读到的是 {type(doc).__name__}")
+    return doc
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="design_eval",
@@ -80,12 +87,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_lp.add_argument("input", help="Loop spec JSON/YAML file.")
     p_lp.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     p_lp.add_argument("--out", default=None, help="Output JSON path.")
+    p_lp.add_argument("--require-pass", action="store_true", help="Exit code 2 when status is fail or untested.")
 
     # 3. choice-audit
     p_ch = sub.add_parser("choice-audit", help="Audit Shannon entropy, dominant strategies (DR-02), Keystone ratio (DR-05) & synergies.")
     p_ch.add_argument("input", help="Choice table JSON/YAML file.")
     p_ch.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     p_ch.add_argument("--out", default=None, help="Output JSON path.")
+    p_ch.add_argument("--require-pass", action="store_true", help="Exit code 2 when status is fail or untested.")
 
     # 4. economy-sim
     p_ec = sub.add_parser("economy-sim", help="Run deterministic Machinations Monte Carlo economy simulation (DR-03).")
@@ -95,6 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ec.add_argument("--seed", type=int, default=None, help="Override deterministic RNG seed.")
     p_ec.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     p_ec.add_argument("--out", default=None, help="Output JSON path.")
+    p_ec.add_argument("--require-pass", action="store_true", help="Exit code 2 when status is fail or untested.")
 
     # 5. pacing-curve
     p_pc = sub.add_parser("pacing-curve", help="Audit interest curve, relief valley ratio, DR-06 & 4-persona flow gradient.")
@@ -102,6 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pc.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     p_pc.add_argument("--svg", default=None, help="Optional output path for standalone SVG interest curve chart.")
     p_pc.add_argument("--out", default=None, help="Output JSON path.")
+    p_pc.add_argument("--require-pass", action="store_true", help="Exit code 2 when status is fail or untested.")
 
     # 5b. balance-curve
     p_bc = sub.add_parser("balance-curve", help="Audit N1-N6 combat HTK/TTD/Lanchester sawtooth curve, DR-07 & FeedbackDirector mapping.")
@@ -109,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bc.add_argument("--config", default=None, help="Optional config YAML/JSON.")
     p_bc.add_argument("--svg", default=None, help="Optional output path for dual-panel standalone SVG chart.")
     p_bc.add_argument("--out", default=None, help="Output JSON path.")
+    p_bc.add_argument("--require-pass", action="store_true", help="Exit code 2 when status is fail or untested.")
 
     # 6. score
     p_sc = sub.add_parser("score", help="Compute F1-F8 weighted design score with E0-E3 & AI 4.5 caps.")
@@ -184,7 +196,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _exit_code(res: Any, require_pass: bool) -> int:
+    """`--require-pass`：不通过或没有可检查的数据都返回 2。"""
+    return 2 if require_pass and res.get("status") in ("fail", "untested") else 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
+    try:
+        return _run(argv)
+    except (OSError, ValueError) as exc:
+        sys.stderr.write(f"error: {exc}\n")
+        return 1
+
+
+def _run(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -198,7 +226,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     rules = load_rules_json()
 
     if args.command == "brief":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = audit_brief(doc, config=cfg, rules=rules)
         if args.export_playtest_brief:
@@ -206,26 +234,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _write_json(pt_brief, args.export_playtest_brief)
             res["exported_playtest_brief"] = str(args.export_playtest_brief)
         _write_json(res, args.out)
-        if args.require_pass and res["status"] == "fail":
-            return 2
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "loop-audit":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = audit_loop(doc, config=cfg, rules=rules)
         _write_json(res, args.out)
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "choice-audit":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = audit_choices(doc, config=cfg, rules=rules)
         _write_json(res, args.out)
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "economy-sim":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = simulate_economy(
             doc,
@@ -236,10 +262,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             rules=rules,
         )
         _write_json(res, args.out)
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "pacing-curve":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = analyze_pacing(doc, config=cfg, rules=rules)
         if args.svg:
@@ -247,10 +273,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _write_text(svg_txt, args.svg)
             res["svg_path"] = str(args.svg)
         _write_json(res, args.out)
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "balance-curve":
-        doc = load_json_or_yaml(args.input)
+        doc = _load_spec(args.input)
         cfg = _load_opt(args.config, is_config=True)
         res = analyze_balance_curve(doc, config=cfg, rules=rules)
         if args.svg:
@@ -258,7 +284,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _write_text(svg_txt, args.svg)
             res["svg_path"] = str(args.svg)
         _write_json(res, args.out)
-        return 0
+        return _exit_code(res, args.require_pass)
 
     if args.command == "score":
         has_playtest_in = bool(args.from_playtest_scores or args.from_playtest_metrics)
@@ -341,6 +367,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 _write_text(md_text, str(p / "design-advice.md"))
         else:
             _write_json(res, None)
+        for item in res.get("unrouted_findings") or []:
+            sys.stderr.write(f"warning: 发现 {item['id']}（P0）不归玩法设计，已转 {item['target_skill']}。\n")
         return 0
 
     if args.command == "tasks":
@@ -352,6 +380,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             force=args.force,
         )
         _write_json(res, None)
+        if res["skipped"]:
+            sys.stderr.write(f"error: {len(res['skipped'])} 张卡已存在，内容还是旧的；换本轮的新目录，或加 --force 覆盖。\n")
+            return 2
         return 0
 
     if args.command == "report":

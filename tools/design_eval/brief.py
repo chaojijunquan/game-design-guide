@@ -17,15 +17,16 @@ from .schema import (
 REQUIRED_CONCENTRIC_KEYS = ("micro_30s", "meso_3m", "macro_30m")
 REQUIRED_VERB_FIELDS = ("verb", "prep", "action", "outcome", "feedback")
 
+# 只用 game-playtest-brief 手感五组词表里的词
 MDA_TO_FEEL: Dict[str, str] = {
     "Sensation": "有分量",
     "Challenge": "利落",
-    "Expression": "有变化",
-    "Discovery": "有惊喜",
-    "Fantasy": "有代入",
-    "Narrative": "有张力",
-    "Fellowship": "有协作",
-    "Submission": "顺滑",
+    "Expression": "释放感",
+    "Discovery": "有预兆",
+    "Fantasy": "蓄力感",
+    "Narrative": "流畅",
+    "Fellowship": "跟手",
+    "Submission": "流畅",
 }
 
 
