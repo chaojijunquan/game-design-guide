@@ -2106,7 +2106,6 @@
     "title": "Action Roguelite 5-Wave Combat Balance Spec",
     "genre": "action",
     "horde_mode": false,
-    "combat_applicable": true,
     "armor_model": {
       "type": "ratio",
       "k": 100.0,

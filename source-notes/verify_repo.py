@@ -19,6 +19,8 @@ import tempfile
 from typing import List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "source-notes"))
+import check_skill_meta  # noqa: E402
 
 TEXT_EXTS = {
     ".md", ".json", ".yaml", ".py", ".js", ".mjs", ".html", ".ps1", ".sh", ".gd", ".cs", ".txt",
@@ -509,7 +511,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     gates = (
         ("1 encoding", lambda: check_encoding(errors)),
         ("2 privacy", lambda: check_privacy(errors, args.privacy_list or None)),
-        ("3 skills", lambda: check_skills(errors)),
+        ("3 skills", lambda: (check_skills(errors), errors.extend(check_skill_meta.run(ROOT)))),
         ("4 rules", lambda: check_rules(errors)),
         ("5 sync", lambda: check_sync(errors)),
         ("6 python", lambda: check_python(errors)),

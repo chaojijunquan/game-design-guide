@@ -22,15 +22,17 @@
 
 运行示例：
 ```bash
-python -B scripts/design_eval_cli.py economy-sim templates/economy-graph.example.json --turns 30 --runs 200 --seed 42 --config configs/genre-action.yaml
+python -B scripts/design_eval_cli.py economy-sim economy-graph.json --require-pass --turns 30 --runs 200 --seed 42 --out out/economy.json
 ```
 
 | 检核项 | 默认阈值 | 触发 `DR-03`（P0 阻断）说明 |
 | --- | --- | --- |
 | 死锁率 `deadlock_rate` | `≤ 15%`（设计标杆 `≤ 2%`） | 关键行动池反复触底耗尽且无法支付 `required` 消耗 |
-| 通胀倍比 `max_inflation_ratio` | `≤ 5.0×`（卡牌 `≤ 4.5×`、经营 `≤ 4.0×`、解谜 `≤ 3.5×`） | 水龙头净产出长期大于水槽，后期货币彻底失值 |
-| 通缩底线 `min_deflation_ratio` | `≥ 0.15` | 经济迅速枯竭停摆 |
+| 通胀倍比 `max_inflation_ratio` | `≤ 5.0×`（卡牌 `≤ 4.5×`、经营 `≤ 4.0×`、解谜 `≤ 3.5×`） | 水龙头净产出长期大于水槽，后期货币彻底失值；初值为 0 的池算不出比值，会告警，要检查就给非零初值 |
+| 通缩底线 `min_deflation_ratio` | `≥ 0.15` | 关键行动池（`critical_for_action`）期末 P50 不足初值 15% 时阻断，其他池只告警 |
 | 无约束套利环 `arbitrage_loops` | `0` 条 | 转换器闭环 $A \to B \to \dots \to A$ 净增益 `> 1.0`，玩家可无限刷资源 |
+
+`to`、`from`、`source_pool`、`target_node` 写错名字时命令直接报错退出 `1`，不出结果。
 
 ## 4. 随机掉落保底规范
 

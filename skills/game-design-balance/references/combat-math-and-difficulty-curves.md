@@ -8,12 +8,16 @@
 
 不要只看连续 DPS，玩家实际体感由**离散击杀刀数（Hits-to-Kill, HTK）**决定：
 
-- **比率护甲**：`eff_dmg = raw_dmg * K / (K + armor)`（推荐 `K = 100`，防高甲归零失控）
-- **减法护甲**：`eff_dmg = max(min_dmg, atk - def)`（适合低数值卡牌/像素动作，需防刮痧 1 血死局）
+- **比率护甲**：`eff_dmg = raw_dmg * K / (K + armor)`（推荐 `K = 100`，防高甲归零失控）；模板写 `"armor_model": {"type": "ratio", "k": 100}`
+- **减法护甲**：`eff_dmg = max(min_dmg, atk - def)`（适合低数值卡牌/像素动作，需防刮痧 1 血死局）；模板写 `"armor_model": {"type": "flat", "min_dmg": 1}`
 - **护盾 + 本体双层 EHP**：`EHP = shield * (dmg / eff_shield_dmg) + hp * (dmg / eff_body_dmg)`
 - **离散刀数与预期 TTK**：
   - `HTK_body = ceil(EHP / dmg)`
   - `expected_TTK = first_hit_s + (HTK - 1) * cycle_time / hit_prob`
+
+`tier` 写 `fodder` / `elite` / `boss`（`minion`、`miniboss`、`final_boss` 等别名自动归一），认不出的写法直接报错。
+
+这张表是设计期目标带。真人试玩另有一把尺：`game-playtest-eval` 看实测，小怪超过 10 刀或海绵占比 ≥25% 就记病灶。两边不一致时以实测为准，回来改数值。
 
 | 敌群层级 | 健康 HTK 目标带 | 体感甜点 | 风险与 `DR-07` 触发线 |
 | --- | --- | --- | --- |
@@ -59,16 +63,17 @@
 | **小（Light）** | 常规躯干命中 / 小怪削血 | `25–45ms` | `1-2f` | `0.14` | `game-hit-feel-add` |
 | **中（Medium）** | 破盾 / 暴击 / 连击收尾 | `50–75ms` | `2f` | `0.30` | `game-hit-feel-add` |
 | **重（Heavy）** | 弱点命中 / 精英破防 / 降刀断点 | `80–110ms` | `2-3f` | `0.55` | `game-hit-feel-add` |
-| **终结（Finisher）** | 精英击杀 / Boss 转阶段 / 致死终结 | `110–140ms` | `3f` | `0.80` | `game-hit-feel-add` |
+| **终结（Finisher）** | 精英击杀 / Boss 转阶段 / 致死终结 | `110–140ms`（超过 120ms 要在试玩评测的 `--manual` 里声明顿帧预算） | `3f` | `0.80` | `game-hit-feel-add` |
 
 ## 2. 10 大品类适配与 `narrative` 豁免
 
 - `narrative`（视觉小说/剧情冒险）在规则单源中默认 `combat_applicable: false`，自动豁免战斗 TTK/HTK/TTD 子项（返回 `status: "not_applicable"`）。
-- 其余 9 大品类均在 `data/design-rules.v1.0.json` 中配置了专属 `balance_targets`（如 `platformer` 小怪 1–4 下、`card-rpg` 取消实时前摇秒数要求、`shooter` 远程兰彻斯特指数上调至 `1.40`）。
+- 其余 9 大品类各有专属目标带，已内置在 CLI 里，按 `genre` 自动取（如 `platformer` 小怪 1–4 下、`card-rpg` 取消实时前摇秒数要求、`shooter` 远程兰彻斯特指数上调至 `1.40`）。
 
 ## 3. CLI 校验与闭环命令
 
 ```bash
-python -B scripts/design_eval_cli.py balance-curve templates/balance-curve.example.json --svg out/balance.svg --out out/balance.json
-python -B scripts/design_eval_cli.py score templates/design-evidence.example.json --balance out/balance.json --out out/score.json
+python -B scripts/design_eval_cli.py balance-curve balance-curve.json --require-pass --svg out/balance.svg --out out/balance.json
+# 总评在 game-design-review 做：证据表模板 design-evidence.example.json 在那个技能里
+python -B scripts/design_eval_cli.py score design-evidence.json --balance out/balance.json --out out/score.json
 ```

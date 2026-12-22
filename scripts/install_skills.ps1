@@ -11,6 +11,7 @@ param(
     (Join-Path $HOME '.codex\skills'),
     (Join-Path $HOME '.agents\skills'),
     (Join-Path $HOME '.gemini\config\skills'),
+    (Join-Path $HOME '.gemini\skills'),
     (Join-Path $HOME '.kimi-code\skills'),
     (Join-Path $HOME '.kimi\skills'),
     (Join-Path $HOME '.cursor\skills'),

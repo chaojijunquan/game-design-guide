@@ -7,7 +7,7 @@ set -euo pipefail
 #      curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/main/scripts/install_skills.sh | bash
 #   2) 已克隆仓库本地运行：
 #      bash scripts/install_skills.sh
-#   3) 离线单测可把目标目录作为位置参数，覆盖默认的 8 个全局目录：
+#   3) 离线单测可把目标目录作为位置参数，覆盖默认的 9 个全局目录：
 #      bash scripts/install_skills.sh /tmp/skills-a /tmp/skills-b
 # 注意：本文件必须保持 UTF-8 无 BOM + LF 换行。
 
@@ -20,6 +20,7 @@ TARGETS=(
   "${HOME}/.codex/skills"
   "${HOME}/.agents/skills"
   "${HOME}/.gemini/config/skills"
+  "${HOME}/.gemini/skills"
   "${HOME}/.kimi-code/skills"
   "${HOME}/.kimi/skills"
   "${HOME}/.cursor/skills"

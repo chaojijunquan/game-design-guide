@@ -50,7 +50,7 @@
 | `3` | ③ 有趣决策与构筑协同 `choices` | 调节选项选取率、风险回报三角与 Keystone 比例，实时计算香农归一化熵 $H_{\text{norm}}$ 与 `DR-02` 告警 |
 | `4` | ④ 心流通道与锯齿曲线 `pacing` | 调节开场钩子、加压峰与喘息谷比例，实时渲染 Schell 锯齿曲线、四画像胜率梯度（`DR-06`）与 **v1.3 N1–N6 战斗数值颗粒度/兰彻斯特锯齿波次仿真（`DR-07`）** |
 | `5` | ⑤ Machinations 经济模拟 `economy` | 一键对比「无阻尼滚雪球崩盘 (`DR-03`)」vs「负反馈稳态平衡」，确定性跑 200 局画分位带 |
-| `6` | ⑥ 试玩评测 → 设计处方工作台 `bridge` | 内置动作竞技场低分样板，并支持导入本地 `game-playtest-guide` 的 `merged.json` 一键生成 `F1–F8` 处方与五仓分流 |
+| `6` | ⑥ 试玩评测 → 设计处方工作台 `bridge` | 内置动作竞技场低分样板，并支持导入本地 `game-playtest-guide` 的 `merged.json` 一键生成 `F1–F8` 处方与姊妹仓分流 |
 
 ---
 
@@ -74,7 +74,7 @@
   <tr>
     <td width="50%" valign="top">
       <b>③ Sid Meier 决策熵、支配策略（DR-02）与 Keystone 协同</b><br>
-      <sub>单一选项 >80% 或 H_norm <0.70 阻断；用质变 Keystone 替换 +5% 数值填充</sub><br><br>
+      <sub>单一选项 >80% 或 H_norm <0.50 阻断；用质变 Keystone 替换 +5% 数值填充</sub><br><br>
       <img src="images/gif03-meier-choice-synergy.gif" alt="Sid Meier 香农熵反支配策略与构筑协同演示" width="100%">
     </td>
     <td width="50%" valign="top">
@@ -94,12 +94,14 @@
 
 ---
 
-## 五仓正交闭环：同一问题只进一个施工仓
+## 姊妹仓正交闭环：同一问题只进一个施工仓
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/dark/fig01-five-repo-ecosystem.png">
-  <img alt="五仓正交闭环：设计、试玩评测、打击感、UI、开发严格去重分流" src="images/diagrams/light/fig01-five-repo-ecosystem.png" width="100%">
+  <img alt="姊妹仓正交闭环：设计、试玩评测、打击感、UI、开发严格去重分流" src="images/diagrams/light/fig01-five-repo-ecosystem.png" width="100%">
 </picture>
+
+图里画的是最早的五个仓；现在的全部姊妹仓以下表为准。
 
 下表由 `source-notes/gen_guide_tables.py` 从 [`data/design-rules.v1.0.json`](data/design-rules.v1.0.json) 自动回填，请勿手抄：
 
@@ -261,7 +263,7 @@ irm https://raw.githubusercontent.com/chaojijunquan/game-design-guide/main/scrip
 curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/main/scripts/install_skills.sh | bash
 ```
 
-脚本自动安装到全部 8 个全局技能目录：Claude Code（`~/.claude/skills`）、Codex（`~/.codex/skills`）、通用 `~/.agents/skills`、Antigravity（`~/.gemini/config/skills`）、Kimi Code（`~/.kimi-code/skills` 与 `~/.kimi/skills`）、Cursor（`~/.cursor/skills`）、Grok（`~/.grok/skills`）。已克隆仓库时可离线本地运行 `scripts/install_skills.ps1` 或 `bash scripts/install_skills.sh`，并支持传入自定义目标目录覆盖默认 8 端。
+脚本自动安装到九个全局技能目录：Claude Code（`~/.claude/skills`）、Codex（`~/.codex/skills`）、通用 `~/.agents/skills`、Antigravity（`~/.gemini/config/skills`）、Gemini CLI（`~/.gemini/skills`）、Kimi Code（`~/.kimi-code/skills` 与 `~/.kimi/skills`）、Cursor（`~/.cursor/skills`）、Grok（`~/.grok/skills`）。已克隆仓库时可离线本地运行 `scripts/install_skills.ps1` 或 `bash scripts/install_skills.sh`，并支持传入自定义目标目录覆盖默认 9 端。
 
 ---
 
@@ -281,7 +283,7 @@ curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-design-guide/mai
 | `prescribe` | 跨仓桥接：直接消费 `game-playtest-guide` 产物或 `--balance` 输出 `SYN-01..SYN-05` 消歧诊断、带定量数值公式与 `game-hit-feel-add` 四档联动的 `DR-07` 处方、`design-prescriptions.json` + `design-advice.md` |
 | `tasks` | 由 `design-prescriptions.json` 写出 `tasks/GD01.md..GDnn.md` 施工设计卡（含 `confirmed/assumed/unknown` 三态与最小灰盒实验） |
 | `report` | 汇总全部子审计（含 `--balance`）与处方，生成固定八节 Markdown 游戏设计评审报告；传入 `--previous-score` / `--previous-prescriptions` 时自动输出跨轮演进对比、红线/症候群闭环清单与 `≥ 0.5` 单维退步告警 |
-| `route` | 按维度、发现类型或症状关键词输出五仓正交分流路由与目标技能 |
+| `route` | 按维度、发现类型或症状关键词输出姊妹仓正交分流路由与目标技能 |
 
 核心示例：
 
@@ -291,11 +293,11 @@ python -B tools/design_eval_cli.py --self-test
 
 # 立项定魂 + 循环/决策 + 经济/节奏/战斗数值前置验真
 python -B tools/design_eval_cli.py brief templates/design-brief.example.json --require-pass
-python -B tools/design_eval_cli.py loop-audit templates/loop-spec.example.json --config configs/genre-action.yaml
-python -B tools/design_eval_cli.py choice-audit templates/choice-table.example.json --config configs/genre-action.yaml
-python -B tools/design_eval_cli.py economy-sim templates/economy-graph.example.json --turns 30 --runs 200 --seed 42
-python -B tools/design_eval_cli.py pacing-curve templates/pacing-timeline.example.json --svg out/pacing.svg
-python -B tools/design_eval_cli.py balance-curve templates/balance-curve.example.json --svg out/balance.svg --out out/balance.json
+python -B tools/design_eval_cli.py loop-audit templates/loop-spec.example.json --require-pass
+python -B tools/design_eval_cli.py choice-audit templates/choice-table.example.json --require-pass
+python -B tools/design_eval_cli.py economy-sim templates/economy-graph.example.json --require-pass --turns 30 --runs 200 --seed 42
+python -B tools/design_eval_cli.py pacing-curve templates/pacing-timeline.example.json --require-pass --svg out/pacing.svg
+python -B tools/design_eval_cli.py balance-curve templates/balance-curve.example.json --require-pass --svg out/balance.svg --out out/balance.json
 
 # 从试玩评测产物一键合成 F1-F8 参考设计分（仍严格保持 AI 4.5 硬封顶）
 python -B tools/design_eval_cli.py score \
